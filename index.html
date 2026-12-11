@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>豆包日常写作原型 v4.1（Kimi 真实流式 + 前后文校验）</title>
+  <title>豆包日常写作原型 v4.2（P0/P1 修复版 · Kimi 流式 + 前后文校验）</title>
   <style>
     :root {
       --bg-outer: #0f172a;
@@ -193,6 +193,11 @@
       padding: 0 2px;
     }
 
+    .ver-switcher button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
     .undo-group {
       display: inline-flex;
       gap: 6px;
@@ -218,6 +223,7 @@
       border: 1px dashed #cbd5e1;
       user-select: text;
       word-break: break-word;
+      white-space: pre-wrap;
     }
 
     .content-box.locking-active .locked-seg {
@@ -635,8 +641,9 @@
       wordChipMode: false,
       forceTamperTest: false,
       selection: null,
-      pendingEdit: null,
       isStreaming: false,
+      requestSeq: 0,
+      activeAbortController: null,
       apiConfig: {
         baseUrl: "https://api.moonshot.cn/v1/chat/completions",
         model: "kimi-k3.1-pro",
@@ -686,6 +693,20 @@
       return state.versions[state.currentVerIdx];
     }
 
+    function cancelActiveStream(reasonText = "已取消进行中的请求") {
+      state.requestSeq += 1;
+      if (state.activeAbortController) {
+        try {
+          state.activeAbortController.abort();
+        } catch (_) {}
+        state.activeAbortController = null;
+      }
+      if (state.isStreaming) {
+        state.isStreaming = false;
+        el.statusHint.textContent = reasonText;
+      }
+    }
+
     function showGuard(type, msg) {
       el.guardBanner.className = "guard-banner " + type;
       el.guardBanner.textContent = msg;
@@ -696,7 +717,19 @@
       el.guardBanner.textContent = "";
     }
 
+    function settlePendingEditOnCurrentVer(action = "keep") {
+      const ver = currentVer();
+      if (!ver || !ver.pendingEdit) return;
+      if (action === "revert") {
+        ver.text = ver.pendingEdit.prevFullText;
+        ver.undoStack.pop();
+      }
+      ver.pendingEdit = null;
+      el.confirmBar.classList.remove("show");
+    }
+
     function initScenario(key, customPromptText = null) {
+      cancelActiveStream("已切换场景，取消旧流式请求");
       state.scenarioKey = key;
       const sc = SCENARIOS[key];
       const promptToShow = customPromptText || sc.prompt;
@@ -709,11 +742,11 @@
         text: draftToShow,
         styleLabel: "初始草稿",
         undoStack: [],
-        initialDraft: draftToShow
+        initialDraft: draftToShow,
+        pendingEdit: null
       }];
       state.currentVerIdx = 0;
       state.selection = null;
-      state.pendingEdit = null;
       el.inlinePopover.classList.remove("show");
       el.confirmBar.classList.remove("show");
       clearGuard();
@@ -745,6 +778,29 @@
       });
     }
 
+    function getSelectionOffsetsInContainer(container, fullText) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+      const range = sel.getRangeAt(0);
+      if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) {
+        return null;
+      }
+
+      const preStartRange = document.createRange();
+      preStartRange.selectNodeContents(container);
+      preStartRange.setEnd(range.startContainer, range.startOffset);
+      const start = preStartRange.toString().length;
+
+      const preEndRange = document.createRange();
+      preEndRange.selectNodeContents(container);
+      preEndRange.setEnd(range.endContainer, range.endOffset);
+      const end = preEndRange.toString().length;
+
+      if (end <= start || start < 0 || end > fullText.length) return null;
+      const selectedText = fullText.slice(start, end);
+      return { start, end, text: selectedText };
+    }
+
     function renderContent() {
       const ver = currentVer();
       if (!ver) return;
@@ -761,9 +817,9 @@
       el.contentBox.classList.toggle("word-chip-mode", state.wordChipMode);
       el.contentBox.classList.remove("locking-active");
 
-      if (state.pendingEdit) {
-        const { start, oldText, newText } = state.pendingEdit;
-        const actualEnd = start + oldText.length;
+      if (ver.pendingEdit) {
+        const { start, oldText, newText } = ver.pendingEdit;
+        const actualEnd = Math.min(full.length, start + newText.length);
         const prefix = full.slice(0, start);
         const suffix = full.slice(actualEnd);
         el.contentBox.classList.add("locking-active");
@@ -771,6 +827,7 @@
           `<span class="locked-seg">${escapeHtml(prefix)}</span>` +
           `<span class="target-seg">${escapeHtml(newText)}</span>` +
           `<span class="locked-seg">${escapeHtml(suffix)}</span>`;
+        el.confirmSummary.textContent = `已替换“${oldText.slice(0, 10)}”→“${newText.slice(0, 12)}”`;
         el.confirmBar.classList.add("show");
         return;
       } else {
@@ -827,17 +884,17 @@
     }
 
     function classifyGranularity(selText, totalLen) {
-      const len = [...selText].length;
-      if (len <= 1 && !/\p{Extended_Pictographic}/u.test(selText)) {
-        return { kind: "single_char", label: `已选“${selText}”（单字）` };
+      const cpLen = [...selText].length;
+      if (cpLen <= 1 && !/\p{Extended_Pictographic}/u.test(selText)) {
+        return { kind: "single_char", label: `已选“${selText}”（单字/符号）` };
       }
-      if (/\p{Extended_Pictographic}/u.test(selText) && len <= 2) {
+      if (/\p{Extended_Pictographic}/u.test(selText) && cpLen <= 2) {
         return { kind: "emoji", label: `已选“${selText}”（表情）` };
       }
-      if (totalLen > 0 && len / totalLen > 0.85) {
-        return { kind: "too_large", label: `已选 ${len} 字（接近全文）` };
+      if (totalLen > 0 && cpLen / totalLen > 0.85) {
+        return { kind: "too_large", label: `已选 ${cpLen} 字（接近全文）` };
       }
-      if (len <= 5) {
+      if (cpLen <= 5) {
         return { kind: "phrase", label: `已选“${selText}”（词/短语）` };
       }
       return { kind: "clause", label: `已选“${selText}”（句/片段）` };
@@ -848,7 +905,7 @@
       if (!ver || !selectedText || !selectedText.trim()) return;
       clearGuard();
 
-      const meta = classifyGranularity(selectedText, ver.text.length);
+      const meta = classifyGranularity(selectedText, [...ver.text].length);
       if (meta.kind === "too_large") {
         el.inlinePopover.classList.remove("show");
         state.selection = null;
@@ -869,19 +926,12 @@
     }
 
     el.contentBox.addEventListener("mouseup", () => {
-      if (state.wordChipMode || state.pendingEdit || state.isStreaming) return;
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed) return;
-      const rawText = sel.toString();
-      if (!rawText || !rawText.trim()) return;
-
-      const full = currentVer().text;
-      const start = full.indexOf(rawText);
-      if (start !== -1) {
-        const end = start + rawText.length;
-        sel.removeAllRanges();
-        triggerSelection(start, end, rawText);
-      }
+      const ver = currentVer();
+      if (!ver || state.wordChipMode || ver.pendingEdit || state.isStreaming) return;
+      const info = getSelectionOffsetsInContainer(el.contentBox, ver.text);
+      if (!info || !info.text || !info.text.trim()) return;
+      window.getSelection()?.removeAllRanges();
+      triggerSelection(info.start, info.end, info.text);
     });
 
     el.closePopBtn.onclick = () => {
@@ -891,13 +941,29 @@
       renderContent();
     };
 
+    function sanitizeReplacementText(raw, originalTarget) {
+      let cleaned = String(raw || "").trim();
+      cleaned = cleaned.replace(/^```[a-zA-Z0-9_-]*\s*/g, "").replace(/\s*```$/g, "").trim();
+      cleaned = cleaned.replace(/^`+|`+$/g, "").replace(/\*\*/g, "").trim();
+      const origHasQuotes = /^[“"‘']/.test(originalTarget) && /[”"’']$/.test(originalTarget);
+      if (!origHasQuotes) {
+        cleaned = cleaned.replace(/^[“"‘']|[”"’']$/g, "").trim();
+      }
+      return cleaned;
+    }
+
     function verifyContextLock(originalText, start, end, candidateReplacement) {
       if (typeof candidateReplacement !== "string" || !candidateReplacement.trim()) {
         return { ok: false, reason: "模型返回为空，已保留原内容。" };
       }
+
       const prefix = originalText.slice(0, start);
       const suffix = originalText.slice(end);
-      const cleaned = candidateReplacement.trim().replace(/^["“]|["”]$/g, "");
+      const cleaned = sanitizeReplacementText(candidateReplacement, originalText.slice(start, end));
+
+      if (!cleaned) {
+        return { ok: false, reason: "清洗后替换内容为空，已保留原内容。" };
+      }
 
       if (state.forceTamperTest) {
         state.forceTamperTest = false;
@@ -908,6 +974,19 @@
         };
       }
 
+      if (prefix.length >= 4 && cleaned.includes(prefix.slice(-Math.min(prefix.length, 8)))) {
+        return {
+          ok: false,
+          reason: "校验拦截：候选结果夹带了选区前文内容，已拦截以防叠句与越界。"
+        };
+      }
+      if (suffix.length >= 4 && cleaned.includes(suffix.slice(0, Math.min(suffix.length, 8)))) {
+        return {
+          ok: false,
+          reason: "校验拦截：候选结果夹带了选区后文内容，已拦截以防叠句与越界。"
+        };
+      }
+
       const assembled = prefix + cleaned + suffix;
       if (!assembled.startsWith(prefix) || !assembled.endsWith(suffix)) {
         return {
@@ -915,36 +994,62 @@
           reason: "校验拦截：非选区前后文发生偏差，已回退至锁定原稿。"
         };
       }
+
+      for (let i = 0; i < prefix.length; i++) {
+        if (assembled[i] !== prefix[i]) {
+          return { ok: false, reason: "校验拦截：锁定前文字符发生变化，已回退。" };
+        }
+      }
+      const suffixStart = assembled.length - suffix.length;
+      for (let j = 0; j < suffix.length; j++) {
+        if (assembled[suffixStart + j] !== suffix[j]) {
+          return { ok: false, reason: "校验拦截：锁定后文字符发生变化，已回退。" };
+        }
+      }
+
       return { ok: true, text: cleaned, assembled };
     }
 
     async function streamRewrite({ systemPrompt, userPrompt, fallbackChunks, onChunk, onDone, onError }) {
-      if (state.isStreaming) return;
-      state.isStreaming = true;
-      const { baseUrl, model, apiKey } = state.apiConfig;
-
-      el.statusHint.textContent = apiKey ? `正在流式调用 ${model}...` : "正在本地流式模拟...";
-
-      if (!apiKey) {
-        let acc = "";
-        for (const chunk of fallbackChunks) {
-          await sleep(160);
-          acc += chunk;
-          onChunk(chunk, acc);
-        }
-        state.isStreaming = false;
-        el.statusHint.textContent = "流式生成完成（本地模拟）";
-        onDone(acc);
+      if (state.isStreaming) {
+        showGuard("warn", "当前正在流式输出中，请稍候或切换场景取消后再操作。");
         return;
       }
 
+      state.requestSeq += 1;
+      const mySeq = state.requestSeq;
+      const controller = new AbortController();
+      state.activeAbortController = controller;
+      state.isStreaming = true;
+
+      const { baseUrl, model, apiKey } = state.apiConfig;
+      el.statusHint.textContent = apiKey ? `正在流式调用 ${model}...` : "正在本地流式模拟...";
+
+      const isStale = () => mySeq !== state.requestSeq || controller.signal.aborted;
+
       try {
+        if (!apiKey) {
+          let acc = "";
+          for (const chunk of fallbackChunks) {
+            if (isStale()) return;
+            await sleepWithSignal(150, controller.signal);
+            if (isStale()) return;
+            acc += chunk;
+            onChunk(chunk, acc);
+          }
+          if (isStale()) return;
+          el.statusHint.textContent = "流式生成完成（本地模拟）";
+          onDone(acc);
+          return;
+        }
+
         const res = await fetch(baseUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${apiKey}`
           },
+          signal: controller.signal,
           body: JSON.stringify({
             model,
             stream: true,
@@ -955,6 +1060,8 @@
             ]
           })
         });
+
+        if (isStale()) return;
 
         if (!res.ok || !res.body) {
           const errText = await res.text().catch(() => "");
@@ -967,8 +1074,14 @@
         let buffer = "";
 
         while (true) {
+          if (isStale()) {
+            try { await reader.cancel(); } catch (_) {}
+            return;
+          }
           const { done, value } = await reader.read();
           if (done) break;
+          if (isStale()) return;
+
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
           buffer = lines.pop() || "";
@@ -989,27 +1102,65 @@
           }
         }
 
-        state.isStreaming = false;
+        if (buffer.trim().startsWith("data:")) {
+          const tailStr = buffer.trim().slice(5).trim();
+          if (tailStr && tailStr !== "[DONE]") {
+            try {
+              const json = JSON.parse(tailStr);
+              const delta = json.choices?.[0]?.delta?.content || "";
+              if (delta) {
+                acc += delta;
+                onChunk(delta, acc);
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (isStale()) return;
         el.statusHint.textContent = `流式输出完成（${model}）`;
         onDone(acc);
       } catch (err) {
-        state.isStreaming = false;
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        if (isStale()) return;
         el.statusHint.textContent = "接口调用异常，已保护当前正文";
         onError(err.message || "网络或接口异常");
+      } finally {
+        if (state.activeAbortController === controller) {
+          state.activeAbortController = null;
+        }
+        if (mySeq === state.requestSeq) {
+          state.isStreaming = false;
+        }
       }
     }
 
-    function sleep(ms) {
-      return new Promise(r => setTimeout(r, ms));
+    function sleepWithSignal(ms, signal) {
+      return new Promise((resolve, reject) => {
+        if (signal.aborted) {
+          reject(new DOMException("Aborted", "AbortError"));
+          return;
+        }
+        const t = setTimeout(() => {
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        }, ms);
+        function onAbort() {
+          clearTimeout(t);
+          reject(new DOMException("Aborted", "AbortError"));
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
     }
 
     async function handleGlobalStyleRewrite(styleTag) {
       const ver = currentVer();
       if (!ver || state.isStreaming) return;
+      settlePendingEditOnCurrentVer("keep");
       clearGuard();
       el.inlinePopover.classList.remove("show");
       state.selection = null;
-      state.pendingEdit = null;
 
       const sourceText = ver.text;
       const newVerIndex = state.versions.length;
@@ -1017,7 +1168,8 @@
         text: "",
         styleLabel: styleTag,
         undoStack: [],
-        initialDraft: ""
+        initialDraft: "",
+        pendingEdit: null
       });
       state.currentVerIdx = newVerIndex;
       renderAll();
@@ -1040,16 +1192,19 @@
         userPrompt: `风格要求：${styleTag}\n原文：${sourceText}`,
         fallbackChunks: chunks,
         onChunk: (_delta, acc) => {
+          if (!state.versions[newVerIndex]) return;
           state.versions[newVerIndex].text = acc;
           renderContent();
         },
         onDone: (finalText) => {
+          if (!state.versions[newVerIndex]) return;
           const clean = finalText.trim() || sourceText;
           state.versions[newVerIndex].text = clean;
           state.versions[newVerIndex].initialDraft = clean;
           renderAll();
         },
         onError: (msg) => {
+          if (!state.versions[newVerIndex]) return;
           state.versions[newVerIndex].text = sourceText;
           state.versions[newVerIndex].initialDraft = sourceText;
           renderAll();
@@ -1067,6 +1222,7 @@
       const instruction = customNote ? `${actionTag}（${customNote}）` : actionTag;
       const { start, end, text: targetText } = state.selection;
       const fullBefore = ver.text;
+      const targetVerIdx = state.currentVerIdx;
 
       el.inlinePopover.classList.remove("show");
 
@@ -1083,17 +1239,24 @@
         "换个句式": ["产品评审定于下周三 14:00（3 号室），请提前发 PRD，超时 15 分钟顺延"]
       };
 
-      let candidate = "";
-      const chunks = fallbackMap[actionTag] || [customNote || targetText];
+      const hasPreset = Object.prototype.hasOwnProperty.call(fallbackMap, actionTag);
+      const chunks = hasPreset
+        ? fallbackMap[actionTag]
+        : (customNote ? [customNote] : [targetText]);
 
       await streamRewrite({
         systemPrompt: "你是局部文本替换助手。只输出替换选中片段的新文本，绝对不要输出前后文，也不要加引号、代码块或解释。",
         userPrompt: `整段上下文：${fullBefore}\n选中片段：${targetText}\n修改要求：${instruction}`,
         fallbackChunks: chunks,
-        onChunk: (_delta, acc) => {
-          candidate = acc;
-        },
+        onChunk: () => {},
         onDone: (finalCandidate) => {
+          const targetVer = state.versions[targetVerIdx];
+          if (!targetVer || targetVer.text !== fullBefore) {
+            state.selection = null;
+            renderContent();
+            return;
+          }
+
           const check = verifyContextLock(fullBefore, start, end, finalCandidate);
           if (!check.ok) {
             state.selection = null;
@@ -1102,9 +1265,9 @@
             return;
           }
 
-          ver.undoStack.push(fullBefore);
-          ver.text = check.assembled;
-          state.pendingEdit = {
+          targetVer.undoStack.push(fullBefore);
+          targetVer.text = check.assembled;
+          targetVer.pendingEdit = {
             start,
             end,
             oldText: targetText,
@@ -1112,7 +1275,6 @@
             prevFullText: fullBefore
           };
           state.selection = null;
-          el.confirmSummary.textContent = `已局部替换为“${check.text.slice(0, 14)}”，前后文已锁定`;
           renderAll();
         },
         onError: (msg) => {
@@ -1129,26 +1291,19 @@
     };
 
     el.keepEditBtn.onclick = () => {
-      state.pendingEdit = null;
-      el.confirmBar.classList.remove("show");
+      settlePendingEditOnCurrentVer("keep");
       renderContent();
     };
 
     el.revertEditBtn.onclick = () => {
-      const ver = currentVer();
-      if (state.pendingEdit && ver) {
-        ver.text = state.pendingEdit.prevFullText;
-        ver.undoStack.pop();
-        state.pendingEdit = null;
-        el.confirmBar.classList.remove("show");
-        renderAll();
-      }
+      settlePendingEditOnCurrentVer("revert");
+      renderAll();
     };
 
     el.undoStepBtn.onclick = () => {
       const ver = currentVer();
       if (!ver || ver.undoStack.length === 0) return;
-      state.pendingEdit = null;
+      ver.pendingEdit = null;
       state.selection = null;
       el.inlinePopover.classList.remove("show");
       ver.text = ver.undoStack.pop();
@@ -1159,7 +1314,7 @@
     el.resetDraftBtn.onclick = () => {
       const ver = currentVer();
       if (!ver || !ver.initialDraft) return;
-      state.pendingEdit = null;
+      ver.pendingEdit = null;
       state.selection = null;
       el.inlinePopover.classList.remove("show");
       ver.text = ver.initialDraft;
@@ -1170,8 +1325,8 @@
 
     el.prevVerBtn.onclick = () => {
       if (state.currentVerIdx > 0) {
+        settlePendingEditOnCurrentVer("keep");
         state.currentVerIdx--;
-        state.pendingEdit = null;
         state.selection = null;
         el.inlinePopover.classList.remove("show");
         clearGuard();
@@ -1181,8 +1336,8 @@
 
     el.nextVerBtn.onclick = () => {
       if (state.currentVerIdx < state.versions.length - 1) {
+        settlePendingEditOnCurrentVer("keep");
         state.currentVerIdx++;
-        state.pendingEdit = null;
         state.selection = null;
         el.inlinePopover.classList.remove("show");
         clearGuard();
@@ -1230,8 +1385,7 @@
     el.copyFullBtn.onclick = () => {
       const ver = currentVer();
       if (!ver) return;
-      state.pendingEdit = null;
-      el.confirmBar.classList.remove("show");
+      settlePendingEditOnCurrentVer("keep");
       renderContent();
       navigator.clipboard?.writeText(ver.text).catch(() => {});
       el.statusHint.textContent = "已复制当前全文（默认采纳最新结果）";
