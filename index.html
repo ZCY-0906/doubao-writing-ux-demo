@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>豆包 App 日常写作交互优化原型 - 0-1 产品方案演示</title>
+  <title>豆包 App 日常写作交互策略优化原型 v3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
-      background: #EEF1F5;
+      background: #E8ECF2;
       margin: 0;
     }
 
     /* 严格 9:16 手机竖屏外壳，桌面端完整一屏展示，移动端全屏适配 */
     .phone-shell {
       aspect-ratio: 9 / 16;
-      height: min(92vh, 844px);
+      height: min(94vh, 860px);
       width: auto;
       max-width: 96vw;
     }
@@ -36,31 +36,15 @@
       }
     }
 
-    /* 隐藏滚动条但保留滚动能力 */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* 悬浮工具栏弹出动效 */
     @keyframes popIn {
-      0% {
-        opacity: 0;
-        transform: translateY(6px) scale(0.97);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
+      0% { opacity: 0; transform: translateY(5px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
-    .animate-pop-in {
-      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
+    .animate-pop-in { animation: popIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
-    /* 流式打字光标闪烁 */
     @keyframes blink {
       0%, 100% { opacity: 1; }
       50% { opacity: 0; }
@@ -72,7 +56,6 @@
       margin-left: 1px;
     }
 
-    /* 自由划词正文容器：允许原生拖选 */
     #aiTextContent {
       user-select: text;
       -webkit-user-select: text;
@@ -80,7 +63,7 @@
       word-break: break-word;
     }
 
-    /* 选中高亮样式（替代原生选区以便弹出浮窗时视觉不丢失） */
+    /* 当前选区高亮 */
     .active-selection-mark {
       background-color: #DBEAFE;
       color: #1E3A8A;
@@ -90,7 +73,7 @@
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
     }
 
-    /* 替换完成后的微高亮提示 */
+    /* 局部替换完成后的微高亮 */
     .replaced-selection-mark {
       background-color: #DCFCE7;
       color: #14532D;
@@ -100,13 +83,13 @@
       transition: all 0.25s ease;
     }
 
-    /* 未选中上下文的物理锁定保护态 */
+    /* 非选区物理锁定保护态 */
     .locked-context-span {
-      opacity: 0.5;
-      transition: opacity 0.22s ease;
+      opacity: 0.45;
+      transition: opacity 0.2s ease;
     }
 
-    /* 快捷点选模式下的短语微交互 */
+    /* 快捷点词模式下可点短语 */
     .quick-token {
       border-radius: 4px;
       transition: background-color 0.15s ease;
@@ -114,16 +97,27 @@
     .quick-token:hover {
       background-color: #EFF6FF;
     }
+
+    /* 底部风格标签高亮脉冲（大选区兜底引导） */
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(22, 100, 255, 0.45); }
+      70% { box-shadow: 0 0 0 6px rgba(22, 100, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(22, 100, 255, 0); }
+    }
+    .guide-pulse {
+      animation: pulseRing 1.1s ease-out 2;
+      border-color: #1664FF !important;
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-3 overflow-hidden">
 
   <!-- 9:16 仿真手机外壳 -->
-  <div class="phone-shell relative bg-[#F6F7F9] rounded-[42px] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)] border-[8px] border-slate-900 flex flex-col overflow-hidden">
+  <div class="phone-shell relative bg-[#F6F7F9] rounded-[42px] shadow-[0_22px_55px_-12px_rgba(15,23,42,0.28)] border-[8px] border-slate-900 flex flex-col overflow-hidden">
 
     <!-- 顶部 iOS 状态栏 + 灵动岛 -->
     <div class="bg-white pt-2 pb-1 px-5 flex items-center justify-between text-[11px] font-semibold text-slate-800 select-none shrink-0">
-      <span>14:25</span>
+      <span>14:28</span>
       <div class="w-20 h-4 bg-slate-950 rounded-full flex items-center justify-end pr-1.5">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
       </div>
@@ -137,80 +131,134 @@
       </div>
     </div>
 
-    <!-- 豆包 App 真实感顶部导航栏 -->
+    <!-- 豆包 App 顶部导航栏 -->
     <header class="bg-white/95 backdrop-blur border-b border-slate-100 px-3.5 py-2 flex items-center justify-between shrink-0 z-10">
       <div class="flex items-center gap-2">
-        <!-- 返回箭头 -->
-        <button onclick="showToast('已处于当前对话')" class="text-slate-700 p-1 hover:bg-slate-100 rounded-full">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-          </svg>
-        </button>
-        <!-- 豆包头像与标题 -->
         <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-[#1664FF] via-indigo-500 to-sky-400 flex items-center justify-center text-white font-bold text-xs shadow-xs">
           豆
         </div>
         <div>
-          <div class="flex items-center gap-1">
-            <h1 class="text-[14px] font-semibold text-slate-900 leading-none">豆包</h1>
-            <span class="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">日常写作</span>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-[13.5px] font-semibold text-slate-900 leading-none">豆包</h1>
+            <span id="headerSceneTag" class="text-[10px] font-medium text-[#1664FF] bg-blue-50 px-1.5 py-0.5 rounded">社交表达</span>
           </div>
-          <p class="text-[10px] text-slate-400 leading-none mt-1">内容由 AI 生成</p>
+          <p class="text-[10px] text-slate-400 leading-none mt-1">策略原型 v3 · 多场景与边界闭环</p>
         </div>
       </div>
 
-      <!-- 右侧通话与重置按钮 -->
-      <div class="flex items-center gap-1.5">
+      <!-- 右侧：异常边界测试 + 全局重置 -->
+      <div class="flex items-center gap-1">
         <button
-          onclick="resetDemo()"
-          class="text-[11px] font-medium text-slate-600 hover:text-[#1664FF] bg-slate-100 hover:bg-blue-50 active:scale-95 transition px-2.5 py-1 rounded-full flex items-center gap-1"
-          title="恢复初始状态"
+          onclick="toggleGuardrailDrawer()"
+          class="text-[10.5px] font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 px-2 py-1 rounded-full transition"
+          title="模拟极端选区与异常降级测试"
         >
-          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-          </svg>
-          <span>重置</span>
+          🛡️ 边界测试
+        </button>
+        <button
+          onclick="resetCurrentScenario()"
+          class="text-[10.5px] font-medium text-slate-600 hover:text-[#1664FF] bg-slate-100 hover:bg-blue-50 px-2 py-1 rounded-full transition"
+          title="恢复当前场景初始状态"
+        >
+          重置
         </button>
       </div>
     </header>
 
+    <!-- 边界/异常模拟测试抽屉（默认折叠，方便演示异常兜底与撤销逻辑） -->
+    <div id="guardrailDrawer" class="hidden bg-slate-900 text-white px-3 py-2.5 text-[11px] border-b border-slate-700 animate-pop-in shrink-0 z-20">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="font-semibold text-amber-300">🛡️ 边界规则与异常流模拟（PM 评审演示）</span>
+        <button onclick="toggleGuardrailDrawer()" class="text-slate-400 hover:text-white px-1">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button onclick="simulateSingleCharEdge()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg p-1.5 text-left transition">
+          <div class="font-medium text-blue-300">1. 单字选区</div>
+          <div class="text-[9.5px] text-slate-400 mt-0.5">触发过窄选区提示</div>
+        </button>
+        <button onclick="simulateOverSelectEdge()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg p-1.5 text-left transition">
+          <div class="font-medium text-blue-300">2. >85%全选</div>
+          <div class="text-[9.5px] text-slate-400 mt-0.5">引导走全局风格标签</div>
+        </button>
+        <button onclick="simulateModelBoundaryFallback()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg p-1.5 text-left transition">
+          <div class="font-medium text-rose-300">3. 越界/超时拦截</div>
+          <div class="text-[9.5px] text-slate-400 mt-0.5">验证锁定正文零丢失</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 多场景切换条（3 大高频日常写作场景） -->
+    <div class="bg-white/80 backdrop-blur border-b border-slate-100 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+      <span class="text-[10px] text-slate-400 shrink-0">场景：</span>
+      <button
+        onclick="switchScenario('social')"
+        data-scene="social"
+        class="scene-tab shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full transition"
+      >
+        🎉 社交朋友圈
+      </button>
+      <button
+        onclick="switchScenario('work')"
+        data-scene="work"
+        class="scene-tab shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full transition"
+      >
+        💼 职场催进度
+      </button>
+      <button
+        onclick="switchScenario('summary')"
+        data-scene="summary"
+        class="scene-tab shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full transition"
+      >
+        📋 通知浓缩
+      </button>
+    </div>
+
     <!-- 中间聊天对话滚动区 -->
-    <main id="chatContainer" class="flex-1 overflow-y-auto no-scrollbar px-3 py-3 space-y-3 relative">
+    <main id="chatContainer" class="flex-1 overflow-y-auto no-scrollbar px-3 py-2.5 space-y-2.5 relative">
 
       <!-- 用户短句输入气泡 -->
       <div class="flex justify-end">
-        <div class="max-w-[85%] bg-[#1664FF] text-white text-[13px] leading-[1.5] px-3 py-2 rounded-2xl rounded-tr-sm shadow-xs">
-          帮我写一段发朋友圈的周末加班吐槽，不要太负能量，中间想提到改了一下午方案但还是没定稿，最后希望下周顺顺利利
+        <div id="userPromptBubble" class="max-w-[88%] bg-[#1664FF] text-white text-[12.5px] leading-[1.48] px-3 py-2 rounded-2xl rounded-tr-sm shadow-xs">
         </div>
       </div>
 
-      <!-- AI 助手回复气泡（无预设划线，纯净真实界面） -->
+      <!-- AI 助手回复气泡 -->
       <div class="flex flex-col items-start">
         <div id="aiBubble" class="w-full bg-white rounded-2xl rounded-tl-sm p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] border border-slate-100 relative">
 
-          <!-- 气泡顶部状态栏：版本翻页器 + 当前风格徽标 + 上下文锁定提示 -->
-          <div class="flex items-center justify-between mb-2 min-h-[22px]">
-            <div class="flex items-center gap-1.5">
-              <!-- 版本翻页器（切换风格后出现） -->
-              <div id="versionPager" class="hidden items-center bg-slate-100 text-slate-600 rounded-full px-1.5 py-0.5 text-[11px] font-medium select-none">
-                <button onclick="switchVersion(-1)" id="prevVerBtn" class="px-1 hover:text-[#1664FF] disabled:opacity-30" title="上一版">&lt;</button>
-                <span id="versionIndicator" class="mx-0.5 font-semibold text-slate-700">1/1</span>
-                <button onclick="switchVersion(1)" id="nextVerBtn" class="px-1 hover:text-[#1664FF] disabled:opacity-30" title="下一版">&gt;</button>
+          <!-- 气泡顶部状态栏：版本翻页器（独立版本隔离） + 当前风格徽标 -->
+          <div class="flex items-center justify-between mb-1.5 min-h-[22px] gap-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <!-- 版本翻页器（切换全局风格后激活，各版本局部改写互不干扰） -->
+              <div id="versionPager" class="hidden items-center bg-slate-100 text-slate-600 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium select-none" title="各版本局部修改相互独立隔离">
+                <button onclick="switchVersion(-1)" id="prevVerBtn" class="px-1 hover:text-[#1664FF] disabled:opacity-30">&lt;</button>
+                <span id="versionIndicator" class="mx-0.5 font-semibold text-slate-700">版本 1/1</span>
+                <button onclick="switchVersion(1)" id="nextVerBtn" class="px-1 hover:text-[#1664FF] disabled:opacity-30">&gt;</button>
               </div>
 
               <!-- 当前风格标签徽标 -->
-              <span id="styleBadge" class="text-[11px] font-medium text-[#1664FF] bg-blue-50/90 px-2 py-0.5 rounded-full">
+              <span id="styleBadge" class="text-[10.5px] font-medium text-[#1664FF] bg-blue-50/90 px-2 py-0.5 rounded-full">
                 默认推荐版
               </span>
             </div>
 
-            <!-- 锁定保护徽标（任意位置划词时显示） -->
-            <div id="lockBadge" class="hidden items-center gap-1 text-[10px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full animate-pop-in">
-              <span>🔒 未选中内容已锁定，100% 保持原样</span>
+            <!-- 锁定保护徽标 -->
+            <div id="lockBadge" class="hidden items-center gap-1 text-[10px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full animate-pop-in shrink-0">
+              <span>🔒 非选区已锁定不变</span>
             </div>
           </div>
 
-          <!-- 自由划词局部微调悬浮工具栏（选定任意词/成语/半句/表情后弹出） -->
+          <!-- 连续局部撤销栈历史条（同一版本内发生 >=1 次局部改写后显示） -->
+          <div id="undoStackBar" class="hidden mb-2 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1 flex items-center justify-between text-[10.5px] animate-pop-in">
+            <span id="undoCountLabel" class="text-slate-600 font-medium">已局部微调 1 处（仅作用于当前版本）</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="undoLastLocalEdit()" class="text-[#1664FF] hover:underline font-medium">↩ 撤销上一步</button>
+              <span class="text-slate-300">|</span>
+              <button onclick="restoreVersionInitial()" class="text-slate-500 hover:text-slate-800 font-medium">⟲ 恢复本版初稿</button>
+            </div>
+          </div>
+
+          <!-- 自由划词局部微调悬浮工具栏 -->
           <div id="inlineToolbar" class="hidden mb-2.5 bg-slate-900 text-white rounded-xl p-2.5 shadow-xl border border-slate-700/80 animate-pop-in z-20">
             <div class="flex items-center justify-between mb-1.5 gap-2">
               <div class="flex items-center gap-1.5 text-[11px] overflow-hidden">
@@ -222,23 +270,16 @@
               <button onclick="cancelSelection()" class="text-slate-400 hover:text-white text-xs px-1 shrink-0" title="取消选择">✕</button>
             </div>
 
-            <!-- 适配粒度的快捷局部改写胶囊 -->
+            <!-- 极端选区兜底提示条（单字过窄 / >85%过宽时动态显示） -->
+            <div id="edgeGuardBanner" class="hidden mb-2 rounded-lg px-2 py-1.5 text-[10.5px] flex items-center justify-between gap-2">
+              <span id="edgeGuardText">提示文案</span>
+              <button id="edgeGuardActionBtn" class="hidden shrink-0 bg-[#1664FF] text-white px-2 py-0.5 rounded font-medium text-[10px]">
+                改用全局风格
+              </button>
+            </div>
+
+            <!-- 适配当前场景与粒度的快捷局部改写胶囊 -->
             <div id="quickChipsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2">
-              <button onclick="applyInlineRewrite('synonym')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-[#1664FF] text-slate-100 px-2 py-1 rounded-lg border border-slate-700 transition">
-                🔄 换个说法
-              </button>
-              <button onclick="applyInlineRewrite('idiom')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-[#1664FF] text-slate-100 px-2 py-1 rounded-lg border border-slate-700 transition">
-                📖 换个词/成语
-              </button>
-              <button onclick="applyInlineRewrite('emoji')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-[#1664FF] text-slate-100 px-2 py-1 rounded-lg border border-slate-700 transition">
-                😊 换个表情
-              </button>
-              <button onclick="applyInlineRewrite('softer')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-[#1664FF] text-slate-100 px-2 py-1 rounded-lg border border-slate-700 transition">
-                🌸 更委婉/自然
-              </button>
-              <button onclick="applyInlineRewrite('shorter')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-[#1664FF] text-slate-100 px-2 py-1 rounded-lg border border-slate-700 transition">
-                ✂️ 精简一点
-              </button>
             </div>
 
             <!-- 自由指令微调输入框 -->
@@ -246,7 +287,7 @@
               <input
                 id="inlineCustomInput"
                 type="text"
-                placeholder="输入局部要求，如：换成改PPT / 换成松弛感一点…"
+                placeholder="输入局部要求，如：换成改PPT / 语气再委婉点…"
                 class="w-full bg-transparent text-[11.5px] text-white placeholder-slate-400 focus:outline-none"
                 onkeydown="if(event.key==='Enter') handleCustomInlineSubmit()"
               />
@@ -259,119 +300,86 @@
             </div>
           </div>
 
-          <!-- 正文展示区：无预设划线，支持任意拖选与短语点击 -->
+          <!-- 正文展示区 -->
           <div
             id="aiTextContent"
-            class="text-[14px] leading-[1.75] text-slate-800 tracking-[0.01em]"
+            class="text-[13.5px] leading-[1.72] text-slate-800 tracking-[0.01em]"
           ></div>
 
-          <!-- 局部修改完成后的微确认条（保留修改 / 还原原词句） -->
-          <div id="inlineConfirmBar" class="hidden mt-2.5 pt-2 border-t border-emerald-100 flex items-center justify-between text-[11px] animate-pop-in">
+          <!-- 单步局部修改微确认条 -->
+          <div id="inlineConfirmBar" class="hidden mt-2.5 pt-2 border-t border-emerald-100 flex items-center justify-between text-[10.5px] animate-pop-in">
             <span class="text-emerald-700 font-medium flex items-center gap-1">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               已仅替换选区，其余文字 100% 未变
             </span>
             <div class="flex items-center gap-1.5 shrink-0">
               <button onclick="confirmInlineChange()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded font-medium transition">
-                ✓ 保留修改
+                ✓ 保留
               </button>
-              <button onclick="revertInlineChange()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-0.5 rounded font-medium transition">
-                ✕ 还原原词/句
+              <button onclick="undoLastLocalEdit()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-0.5 rounded font-medium transition">
+                ✕ 还原此处
               </button>
             </div>
           </div>
 
           <!-- 气泡底部常规操作栏 -->
-          <div class="mt-3 pt-2 border-t border-slate-100/80 flex items-center justify-between text-slate-400">
-            <div class="flex items-center gap-3">
-              <!-- 复制全文 -->
-              <button onclick="copyFullText()" class="flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#1664FF] transition py-0.5" title="复制全文">
+          <div class="mt-2.5 pt-2 border-t border-slate-100/80 flex items-center justify-between text-slate-400">
+            <div class="flex items-center gap-2.5">
+              <button onclick="copyFullText()" class="flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#1664FF] transition py-0.5">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                   <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
                 </svg>
                 <span>复制</span>
               </button>
-              <!-- 朗读 -->
               <button onclick="showToast('已模拟开启语音朗读')" class="hover:text-slate-700 transition p-0.5" title="朗读">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                   <path d="M15.54 8.46a5 5 0 010 7.07"></path>
                 </svg>
               </button>
-              <!-- 点赞 -->
               <button onclick="toggleLike(this)" class="hover:text-[#1664FF] transition p-0.5" title="点赞">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3zM7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3"></path>
                 </svg>
               </button>
-              <!-- 点踩 -->
-              <button onclick="showToast('已记录反馈，将持续优化生成效果')" class="hover:text-slate-700 transition p-0.5" title="踩">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                  <path d="M10 15v4a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3zm7-13h2.67A2.31 2.31 0 0122 4v7a2.31 2.31 0 01-2.33 2H17"></path>
-                </svg>
-              </button>
             </div>
 
-            <!-- 快捷划词辅助切换开关（方便触屏或单手点选演示） -->
+            <!-- 单手点词辅助开关 -->
             <button
               id="tapModeBtn"
               onclick="toggleQuickTapMode()"
               class="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#1664FF] transition"
-              title="开启后可直接点击任意词句或表情进行微调"
             >
               👆 点词微调：关
             </button>
           </div>
-
         </div>
 
-        <!-- 气泡下方极简操作提示（不干扰正文阅读） -->
-        <div class="mt-1.5 px-1 flex items-center justify-between text-[10.5px] text-slate-400">
-          <span>💡 提示：直接拖选文中任意字词、半句或表情，即可局部微调</span>
+        <div class="mt-1 px-1 text-[10px] text-slate-400">
+          💡 支持拖选或开启「点词微调」点击文中任意词、半句或表情，可连续多步修改并撤销
         </div>
       </div>
 
     </main>
 
-    <!-- 底部：场景化动态“一键风格标签” + 仿真豆包输入框 -->
-    <footer class="bg-white border-t border-slate-100 px-3 pt-2 pb-3.5 shrink-0">
+    <!-- 底部：随场景动态映射的“一键风格标签” + 仿真豆包输入框 -->
+    <footer id="bottomDock" class="bg-white border-t border-slate-100 px-3 pt-2 pb-3 shrink-0 transition-all">
 
       <!-- 交互一：场景化动态风格标签栏 -->
       <div class="mb-2">
         <div class="flex items-center justify-between mb-1">
-          <span class="text-[10.5px] font-medium text-slate-400">一键换风格（全局重塑）</span>
-          <span class="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded">场景：朋友圈文案</span>
+          <span class="text-[10.5px] font-medium text-slate-400">一键换风格（全局重塑 · 版本独立）</span>
+          <span id="footerSceneHint" class="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded">意图：社交表达</span>
         </div>
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            onclick="applyGlobalStyle('natural')"
-            data-style="natural"
-            class="style-pill shrink-0 text-[11.5px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-[#1664FF] text-slate-700 transition active:scale-95"
-          >
-            ✨ 更自然口语
-          </button>
-          <button
-            onclick="applyGlobalStyle('humor')"
-            data-style="humor"
-            class="style-pill shrink-0 text-[11.5px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-[#1664FF] text-slate-700 transition active:scale-95"
-          >
-            😄 加点幽默梗
-          </button>
-          <button
-            onclick="applyGlobalStyle('concise')"
-            data-style="concise"
-            class="style-pill shrink-0 text-[11.5px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-[#1664FF] text-slate-700 transition active:scale-95"
-          >
-            ✂️ 精简一半
-          </button>
+        <div id="dynamicStyleTagsRow" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <!-- 由当前场景动态注入 3 个专属风格标签 -->
         </div>
       </div>
 
       <!-- 仿真豆包底部输入框 -->
       <div class="flex items-center gap-2 bg-[#F2F3F5] rounded-full px-3 py-1.5">
-        <!-- 相机图标 -->
-        <button onclick="showToast('当前为写作改写演示')" class="text-slate-600 p-1 hover:text-slate-900">
+        <button onclick="showToast('当前为写作改写演示')" class="text-slate-600 p-0.5 hover:text-slate-900">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
             <circle cx="12" cy="13" r="3"/>
@@ -380,26 +388,23 @@
         <input
           type="text"
           readonly
-          onclick="showToast('请直接拖选上方回复中的任意字词，或点击风格标签体验')"
+          onclick="showToast('请拖选上方文中任意字词，或点击场景风格标签体验')"
           placeholder="发消息或按住说话..."
-          class="flex-1 bg-transparent text-[12.5px] text-slate-600 placeholder-slate-400 focus:outline-none cursor-pointer"
+          class="flex-1 bg-transparent text-[12px] text-slate-600 placeholder-slate-400 focus:outline-none cursor-pointer"
         />
-        <!-- 语音图标 -->
-        <button onclick="showToast('当前为写作改写演示')" class="text-slate-600 p-1 hover:text-slate-900">
+        <button onclick="showToast('当前为写作改写演示')" class="text-slate-600 p-0.5 hover:text-slate-900">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
           </svg>
         </button>
-        <!-- 加号图标 -->
-        <div class="w-6 h-6 rounded-full bg-white text-slate-700 flex items-center justify-center shadow-2xs">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="w-5 h-5 rounded-full bg-white text-slate-700 flex items-center justify-center shadow-2xs">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
           </svg>
         </div>
       </div>
 
-      <!-- 底部 iPhone Home 指示条 -->
-      <div class="mt-2.5 flex justify-center">
+      <div class="mt-2 flex justify-center">
         <div class="w-28 h-1 bg-slate-900 rounded-full opacity-80"></div>
       </div>
     </footer>
@@ -407,85 +412,174 @@
     <!-- 居中轻量化 Toast 提示框 -->
     <div
       id="toast"
-      class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-slate-900/90 backdrop-blur text-white text-[11.5px] font-medium px-3.5 py-2 rounded-xl shadow-lg z-50 text-center max-w-[82%]"
+      class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-slate-900/92 backdrop-blur text-white text-[11.5px] font-medium px-3.5 py-2 rounded-xl shadow-lg z-50 text-center max-w-[84%]"
     >
       提示信息
     </div>
 
-    <!-- 隐藏文本域用于安全剪贴板复制 -->
     <textarea id="clipboardHelper" class="sr-only" aria-hidden="true"></textarea>
   </div>
 
   <script>
     // =========================================================================
-    // 1. 多风格完整文案库（支持全局切换 + 任意区间局部改写）
+    // 1. 三大真实高频日常写作场景配置（意图分类 -> 动态风格标签 + 局部微调词库）
     // =========================================================================
-    const STYLE_PRESETS = {
-      default: {
-        label: "默认推荐版",
-        text: "周末工位限时返场，别人在晒咖啡和阳光，我在跟方案极限拉扯。改了一下午方案，版本号一路升级，定稿却依然在路上，改到眼都花了还是没能画上句号。算了，先放过自己收工充电！希望下周一切顺顺利利，方案一稿过🙏"
+    const SCENARIOS = {
+      social: {
+        name: "社交表达",
+        intentLabel: "意图：社交朋友圈",
+        prompt: "帮我写一段发朋友圈的周末加班吐槽，不要太负能量，中间想提到改了一下午方案但还是没定稿，最后希望下周顺顺利利",
+        defaultText: "周末工位限时返场，别人在晒咖啡和阳光，我在跟方案极限拉扯。改了一下午方案，版本号一路升级，定稿却依然在路上，改到眼都花了还是没能画上句号。算了，先放过自己收工充电！希望下周一切顺顺利利，方案一稿过🙏",
+        styleTags: [
+          {
+            key: "natural",
+            label: "✨ 更自然口语",
+            text: "难得周末还跑来加了个班，一下午光顾着跟方案死磕了，改来改去还是没能最终定稿，多少有点无奈。不过也算往前推了一大步，先下班歇会儿吧，希望下周一切顺顺利利，别再折腾啦✨"
+          },
+          {
+            key: "humor",
+            label: "😄 加点幽默梗",
+            text: "周末加班副本已开启，别人享受生活，我和电脑在工位双向奔赴。一下午敲键盘敲出火星子，结果方案说“我再想想”，硬是没等来定稿两个字。行吧，尊重方案的独立思考！收工干饭，许愿下周全员秒过，万事顺遂🍀"
+          },
+          {
+            key: "concise",
+            label: "✂️ 精简一半",
+            text: "周末工位限时返场：改了一下午方案，依然卡在定稿前一步。先收工充电，祝下周顺顺利利、一稿通关！☕"
+          }
+        ],
+        localChips: [
+          { mode: "synonym", label: "🔄 换个说法" },
+          { mode: "idiom", label: "📖 换个词/成语" },
+          { mode: "emoji", label: "😊 换个表情" },
+          { mode: "softer", label: "🌸 更松弛口语" },
+          { mode: "shorter", label: "✂️ 精简一点" }
+        ],
+        tokenRegex: /(极限拉扯|限时返场|画上句号|一稿过|一路升级|双向奔赴|一稿通关|顺顺利利|方案|工位|加班|定稿|收工|充电|🙏|✨|🍀|☕|[，。！？：；“”]+)/g
       },
-      natural: {
-        label: "更自然口语",
-        text: "难得周末还跑来加了个班，一下午光顾着跟方案死磕了，改来改去还是没能最终定稿，多少有点无奈。不过也算往前推了一大步，先下班歇会儿吧，希望下周一切顺顺利利，别再折腾啦✨"
+
+      work: {
+        name: "职场轻沟通",
+        intentLabel: "意图：跨部门催进度",
+        prompt: "帮我给设计同学发条消息，催一下活动海报初稿，语气客气点别太生硬，但得提醒今天下班前要给老板看",
+        defaultText: "哈喽宝～辛苦问下咱们活动海报的初稿目前进展到哪一步啦？因为今天下班前需要同步给老板过目确认，时间稍微有点紧。你看大概几点方便先发我一版预览？辛苦啦，随时沟通🤝",
+        styleTags: [
+          {
+            key: "polite",
+            label: "🤝 更委婉得体",
+            text: "宝，打扰一下～知道你这两天排期也挺满的，想跟进确认下活动海报初稿的进度。老板那边约了今天下班前先看一版方向，你看咱们下午方便先同步个初步版本吗？非常感谢支持🙏"
+          },
+          {
+            key: "direct",
+            label: "🎯 更直接清晰",
+            text: "你好，同步个时间节点：活动海报初稿今天下班前需要发给老板审核。麻烦看下当前进度，预计几点可以出初版？如果有卡点也随时告诉我，我们一起对齐。"
+          },
+          {
+            key: "structured",
+            label: "📋 条理更分明",
+            text: "你好，跟进一下活动海报进度：\n1）节点提醒：今天下班前需提交老板过目；\n2）当前诉求：麻烦看下大概几点能先出一版初稿预览？\n辛苦协调，有需要配合的地方随时喊我～"
+          }
+        ],
+        localChips: [
+          { mode: "softer", label: "🤝 语气再委婉" },
+          { mode: "direct", label: "🎯 语气更干脆" },
+          { mode: "synonym", label: "🔄 换个说法" },
+          { mode: "emoji", label: "😊 换个表情" },
+          { mode: "shorter", label: "✂️ 删减客套" }
+        ],
+        tokenRegex: /(哈喽宝～|过目确认|时间稍微有点紧|今天下班前|活动海报|初稿|预览|辛苦啦|随时沟通|老板|进度|🤝|🙏|～|[，。！？：；（）\n]+)/g
       },
-      humor: {
-        label: "加点幽默梗",
-        text: "周末加班副本已开启，别人享受生活，我和电脑在工位双向奔赴。一下午敲键盘敲出火星子，结果方案说“我再想想”，硬是没等来定稿两个字。行吧，尊重方案的独立思考！收工干饭，许愿下周全员秒过，万事顺遂🍀"
-      },
-      concise: {
-        label: "精简一半",
-        text: "周末工位限时返场：改了一下午方案，依然卡在定稿前一步。先收工充电，祝下周顺顺利利、一稿通关！☕"
+
+      summary: {
+        name: "信息浓缩",
+        intentLabel: "意图：通知提炼压缩",
+        prompt: "把这段长通知压成发部门群的简短提醒，保留周三下午3点、302会议室、带电脑这几个关键信息",
+        defaultText: "【部门周会提醒】请各位同事注意，本周部门例会定于周三下午3点在302会议室准时召开，请大家提前安排好手头工作，务必携带个人电脑参会，准时到场，收到请回复📌",
+        styleTags: [
+          {
+            key: "bullet",
+            label: "⚡ 极简要点版",
+            text: "【周会提醒】\n• 时间：周三下午3点\n• 地点：302会议室\n• 要求：请带电脑，准时参会（收到回复）"
+          },
+          {
+            key: "highlight",
+            label: "📌 突出时间地点",
+            text: "各位同事好，提醒一下：⏰ 周三下午3点，📍 302会议室召开部门例会，需要现场演示请务必带上电脑，准时参加～"
+          },
+          {
+            key: "friendly",
+            label: "💬 亲和提醒口吻",
+            text: "大家下午好呀～温馨提醒下，周三下午3点咱们在302会议室开部门会，记得带上电脑哦，别跑错会议室啦😊"
+          }
+        ],
+        localChips: [
+          { mode: "synonym", label: "🔄 换个表达" },
+          { mode: "softer", label: "💬 更亲和口吻" },
+          { mode: "direct", label: "📌 更正式严谨" },
+          { mode: "emoji", label: "😊 换个图标" },
+          { mode: "shorter", label: "✂️ 再精简点" }
+        ],
+        tokenRegex: /(【部门周会提醒】|周三下午3点|302会议室|携带个人电脑|请各位同事注意|准时召开|收到请回复|带电脑|准时到场|📌|⏰|📍|😊|[，。！？：；•\n]+)/g
       }
     };
 
     // =========================================================================
-    // 2. 智能粒度感知局部替换词典（适配单词、成语、半句、整句、Emoji）
+    // 2. 多粒度局部替换词典（覆盖社交 / 职场 / 信息浓缩三大场景的词、成语、短语、表情）
     // =========================================================================
     const SMART_LEXICON = [
-      // 单个词 / 名词 / 动词
-      { keys: ["方案"], synonym: ["PPT", "需求文档", "策划案"], idiom: ["核心初稿", "执行脚本"], softer: ["手头这个本子", "这份稿子"], shorter: ["稿子"] },
+      // 社交场景
+      { keys: ["方案"], synonym: ["PPT", "需求文档", "策划案"], idiom: ["核心初稿"], softer: ["这份稿子"], shorter: ["稿子"] },
       { keys: ["工位"], synonym: ["办公室", "电脑前"], idiom: ["方寸之间"], softer: ["公司角落"], shorter: ["公司"] },
-      { keys: ["加班"], synonym: ["搬砖", "加点"], idiom: ["挑灯夜战", "坚守岗位"], softer: ["处理点事"], shorter: ["忙活"] },
+      { keys: ["加班"], synonym: ["搬砖", "加点"], idiom: ["挑灯夜战"], softer: ["处理点事"], shorter: ["忙活"] },
       { keys: ["定稿"], synonym: ["拍板", "敲定", "过审"], idiom: ["尘埃落定", "一锤定音"], softer: ["最终确认"], shorter: ["过稿"] },
-      { keys: ["顺顺利利"], synonym: ["顺顺当当", "稳稳当当"], idiom: ["一帆风顺", "万事顺遂", "得心应手"], softer: ["都顺心一点"], shorter: ["顺利"] },
-      { keys: ["收工"], synonym: ["下班", "撤退"], idiom: ["鸣金收兵", "告一段落"], softer: ["先歇会儿"], shorter: ["下班"] },
-      { keys: ["充电"], synonym: ["回血", "放空"], idiom: ["休养生息", "满血复活"], softer: ["好好休息"], shorter: ["歇息"] },
-
-      // 成语 / 四字短语
-      { keys: ["极限拉扯"], synonym: ["反复拉锯", "来回磨合"], idiom: ["斗智斗勇", "相爱相杀", "寸步不让"], softer: ["耐心对齐细节"], shorter: ["磨合"] },
-      { keys: ["限时返场"], synonym: ["意外上线", "特别营业"], idiom: ["卷土重来", "如约而至"], softer: ["悄悄打卡"], shorter: ["打卡"] },
-      { keys: ["画上句号"], synonym: ["彻底收尾", "顺利完结"], idiom: ["尘埃落定", "功德圆满"], softer: ["告一段落"], shorter: ["收尾"] },
+      { keys: ["顺顺利利"], synonym: ["顺顺当当", "稳稳当当"], idiom: ["一帆风顺", "万事顺遂"], softer: ["都顺心一点"], shorter: ["顺利"] },
+      { keys: ["极限拉扯"], synonym: ["反复拉锯", "来回磨合"], idiom: ["斗智斗勇", "相爱相杀"], softer: ["耐心对齐细节"], shorter: ["磨合"] },
+      { keys: ["限时返场"], synonym: ["意外上线", "特别营业"], idiom: ["卷土重来"], softer: ["悄悄打卡"], shorter: ["打卡"] },
+      { keys: ["画上句号"], synonym: ["彻底收尾", "顺利完结"], idiom: ["尘埃落定"], softer: ["告一段落"], shorter: ["收尾"] },
       { keys: ["一稿过"], synonym: ["一次通关", "直接过审"], idiom: ["旗开得胜", "一步到位"], softer: ["少改几遍"], shorter: ["秒过"] },
-      { keys: ["一路升级"], synonym: ["越攒越多", "不断叠加"], idiom: ["层出不穷", "节节攀升"], softer: ["慢慢完善"], shorter: ["叠满"] },
-      { keys: ["双向奔赴"], synonym: ["互相陪伴", "深度绑定"], idiom: ["形影不离", "不离不弃"], softer: ["安静作伴"], shorter: ["作伴"] },
-      { keys: ["一稿通关"], synonym: ["一次通过", "直接过关"], idiom: ["马到成功", "顺理成章"], softer: ["顺利过关"], shorter: ["通过"] },
+
+      // 职场催进度场景
+      { keys: ["哈喽宝～"], synonym: ["你好呀～", "宝，打扰一下～"], softer: ["同学你好，辛苦打扰下～"], direct: ["你好，"], shorter: ["你好，"] },
+      { keys: ["过目确认"], synonym: ["审核拍板", "把关确认"], softer: ["先看一眼大方向"], direct: ["最终审核"], shorter: ["审核"] },
+      { keys: ["时间稍微有点紧"], synonym: ["排期比较赶", "节奏稍微有点紧凑"], softer: ["这边节点稍微有点赶"], direct: ["时间比较紧张"], shorter: ["比较急"] },
+      { keys: ["今天下班前"], synonym: ["今晚 18:30 前", "今天下班之前"], softer: ["今天下班前左右"], direct: ["今日下班前务必"], shorter: ["下班前"] },
+      { keys: ["初稿"], synonym: ["第一版草稿", "初步方案"], softer: ["初步框架版"], direct: ["首版成稿"], shorter: ["初版"] },
+      { keys: ["辛苦啦，随时沟通"], synonym: ["麻烦啦，有需要随时同步", "感谢支持，有问题随时喊我"], softer: ["辛苦你啦，有卡点随时跟我说～"], direct: ["收到请回复预计时间"], shorter: ["辛苦啦"] },
+
+      // 信息浓缩场景
+      { keys: ["请各位同事注意"], synonym: ["同步大家一声", "提醒各位伙伴"], softer: ["温馨提醒大家一下"], direct: ["请全员知悉"], shorter: ["提醒大家"] },
+      { keys: ["携带个人电脑"], synonym: ["带上笔记本电脑", "自备电脑"], softer: ["记得带上电脑哦"], direct: ["务必携带电脑"], shorter: ["带电脑"] },
+      { keys: ["收到请回复"], synonym: ["看到麻烦扣个 1", "收到请确认"], softer: ["看到的话辛苦点个收到～"], direct: ["请务必回复确认"], shorter: ["收到回复"] },
+      { keys: ["周三下午3点"], synonym: ["本周三 15:00", "周三下午三点整"], softer: ["周三下午3点左右"], direct: ["本周三 15:00 准时"], shorter: ["周三3点"] },
 
       // 表情符号 Emoji
-      { keys: ["🙏"], emoji: ["✨", "🍀", "☕", "💪", "🌟"], synonym: ["✨", "🍀"], idiom: ["🎉"], softer: ["🌿"], shorter: [""] },
-      { keys: ["✨"], emoji: ["🍀", "🌟", "☕", "🌈", "🙏"], synonym: ["🌟", "🍀"], idiom: ["🎉"], softer: ["🌱"], shorter: [""] },
-      { keys: ["🍀"], emoji: ["✨", "🙏", "☕", "🌈", "💫"], synonym: ["✨", "🌈"], idiom: ["🎉"], softer: ["🌿"], shorter: [""] },
-      { keys: ["☕"], emoji: ["🧋", "✨", "🍀", "🌙", "🔋"], synonym: ["🧋", "🔋"], idiom: ["🎉"], softer: ["🍵"], shorter: [""] },
-
-      // 常见半句 / 整句片段
-      { keys: ["改了一下午方案"], synonym: ["一下午都在打磨方案细节", "花了一下午反复调整方案"], idiom: ["一下午精雕细琢打磨方案"], softer: ["一下午都在慢慢梳理方案"], shorter: ["改了一下午"] },
-      { keys: ["改到眼都花了还是没能画上句号"], synonym: ["改了十几版依然卡在最后一步", "细节调了一遍又一遍，还是差临门一脚"], idiom: ["精益求精打磨多轮，仍待最终拍板"], softer: ["反复调整了好几轮，目前还在等最后确认"], shorter: ["改了半天还没定"] },
-      { keys: ["别人在晒咖啡和阳光"], synonym: ["大家都在享受悠闲周末", "朋友圈里全是阳光和下午茶"], idiom: ["众人皆享闲暇时光"], softer: ["大家都在各自放松"], shorter: ["别人在休息"] },
-      { keys: ["先放过自己收工充电"], synonym: ["暂时告一段落，下班回血去", "先把电脑合上，好好犒劳一下自己"], idiom: ["暂且鸣金收兵，回家休养生息"], softer: ["先不跟自己较劲啦，下班休息"], shorter: ["先下班休息"] }
+      { keys: ["🙏"], emoji: ["✨", "🍀", "☕", "💪", "🌟"], softer: ["🌿"], direct: ["👍"], shorter: [""] },
+      { keys: ["🤝"], emoji: ["🙏", "✨", "💪", "😊", "🌟"], softer: ["🌷"], direct: ["👌"], shorter: [""] },
+      { keys: ["📌"], emoji: ["⏰", "🔔", "📢", "✨", "🗓️"], softer: ["💡"], direct: ["❗"], shorter: [""] },
+      { keys: ["✨"], emoji: ["🍀", "🌟", "☕", "🌈", "🙏"], softer: ["🌱"], direct: ["👍"], shorter: [""] },
+      { keys: ["🍀"], emoji: ["✨", "🙏", "☕", "🌈"], softer: ["🌿"], direct: ["👍"], shorter: [""] },
+      { keys: ["☕"], emoji: ["🧋", "✨", "🍀", "🔋"], softer: ["🍵"], direct: ["👍"], shorter: [""] }
     ];
 
     // =========================================================================
-    // 3. 状态管理
+    // 3. 全局状态与版本独立撤销栈管理
     // =========================================================================
-    let versions = [{ ...STYLE_PRESETS.default }];
+    let currentSceneKey = "social";
+    // 每个版本对象结构：{ label, text, styleKey, initialText, undoStack: string[] }
+    let versions = [];
     let currentIndex = 0;
-    let selectionRange = null; // { start: number, end: number, text: string }
-    let lastEditSnapshot = null; // { previousText: string, start: number, end: number }
+
+    let selectionRange = null; // { start, end, text }
     let isStreaming = false;
     let quickTapMode = false;
     let variantCycle = 0;
 
     // DOM 引用
+    const userPromptBubble = document.getElementById("userPromptBubble");
+    const headerSceneTag = document.getElementById("headerSceneTag");
+    const footerSceneHint = document.getElementById("footerSceneHint");
+    const dynamicStyleTagsRow = document.getElementById("dynamicStyleTagsRow");
+    const quickChipsContainer = document.getElementById("quickChipsContainer");
+
     const aiTextEl = document.getElementById("aiTextContent");
     const versionPagerEl = document.getElementById("versionPager");
     const versionIndicatorEl = document.getElementById("versionIndicator");
@@ -493,28 +587,109 @@
     const nextVerBtn = document.getElementById("nextVerBtn");
     const styleBadgeEl = document.getElementById("styleBadge");
     const lockBadgeEl = document.getElementById("lockBadge");
+    const undoStackBar = document.getElementById("undoStackBar");
+    const undoCountLabel = document.getElementById("undoCountLabel");
+
     const inlineToolbarEl = document.getElementById("inlineToolbar");
     const selectedPreviewPillEl = document.getElementById("selectedPreviewPill");
+    const edgeGuardBanner = document.getElementById("edgeGuardBanner");
+    const edgeGuardText = document.getElementById("edgeGuardText");
+    const edgeGuardActionBtn = document.getElementById("edgeGuardActionBtn");
     const inlineCustomInput = document.getElementById("inlineCustomInput");
     const inlineConfirmBarEl = document.getElementById("inlineConfirmBar");
     const tapModeBtn = document.getElementById("tapModeBtn");
 
     // =========================================================================
-    // 4. 文本渲染引擎（支持纯文本、活跃选区锁定、替换高亮、点词微调分词）
+    // 4. 场景切换与初始化
+    // =========================================================================
+    function switchScenario(sceneKey) {
+      if (isStreaming) return;
+      currentSceneKey = sceneKey;
+      const scene = SCENARIOS[sceneKey];
+
+      // 重置版本列表（每个版本内置独立的 undoStack 撤销栈）
+      versions = [
+        {
+          label: "默认推荐版",
+          text: scene.defaultText,
+          initialText: scene.defaultText,
+          styleKey: "default",
+          undoStack: []
+        }
+      ];
+      currentIndex = 0;
+      selectionRange = null;
+      variantCycle = 0;
+
+      // 更新顶部/底部场景状态与用户提问气泡
+      headerSceneTag.textContent = scene.name;
+      footerSceneHint.textContent = scene.intentLabel;
+      userPromptBubble.textContent = scene.prompt;
+
+      // 高亮顶部场景切换 Tab
+      document.querySelectorAll(".scene-tab").forEach(btn => {
+        if (btn.dataset.scene === sceneKey) {
+          btn.classList.add("bg-[#1664FF]", "text-white", "shadow-2xs");
+          btn.classList.remove("bg-slate-100", "text-slate-600");
+        } else {
+          btn.classList.remove("bg-[#1664FF]", "text-white", "shadow-2xs");
+          btn.classList.add("bg-slate-100", "text-slate-600");
+        }
+      });
+
+      // 动态渲染当前场景的 3 个专属底部风格标签
+      renderDynamicStyleTags(scene);
+      // 动态渲染当前场景的局部微调快捷胶囊
+      renderLocalQuickChips(scene);
+
+      cancelSelection();
+      hideConfirmBar();
+      renderTextDisplay();
+    }
+
+    function resetCurrentScenario() {
+      switchScenario(currentSceneKey);
+      showToast(`已重置「${SCENARIOS[currentSceneKey].name}」场景`);
+    }
+
+    function renderDynamicStyleTags(scene) {
+      dynamicStyleTagsRow.innerHTML = "";
+      scene.styleTags.forEach(tag => {
+        const btn = document.createElement("button");
+        btn.dataset.style = tag.key;
+        btn.className = "style-pill shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-[#1664FF] text-slate-700 transition active:scale-95";
+        btn.textContent = tag.label;
+        btn.onclick = () => applyGlobalStyle(tag.key);
+        dynamicStyleTagsRow.appendChild(btn);
+      });
+    }
+
+    function renderLocalQuickChips(scene) {
+      quickChipsContainer.innerHTML = "";
+      scene.localChips.forEach(chip => {
+        const btn = document.createElement("button");
+        btn.className = "shrink-0 text-[11px] bg-slate-800 hover:bg-[#1664FF] text-slate-100 px-2 py-1 rounded-lg border border-slate-700 transition";
+        btn.textContent = chip.label;
+        btn.onclick = () => applyInlineRewrite(chip.mode);
+        quickChipsContainer.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 5. 核心渲染引擎（含版本独立隔离、连续撤销栈状态、非选区锁定）
     // =========================================================================
     function renderTextDisplay(options = {}) {
-      const {
-        highlightReplacedRange = null // { start, end }
-      } = options;
+      const { highlightReplacedRange = null } = options;
+      const currentVer = versions[currentIndex];
+      const fullText = currentVer.text;
 
-      const fullText = versions[currentIndex].text;
-      styleBadgeEl.textContent = versions[currentIndex].label;
+      styleBadgeEl.textContent = currentVer.label;
 
-      // 更新版本翻页器
+      // 1) 版本翻页器更新
       if (versions.length > 1) {
         versionPagerEl.classList.remove("hidden");
         versionPagerEl.classList.add("flex");
-        versionIndicatorEl.textContent = `${currentIndex + 1}/${versions.length}`;
+        versionIndicatorEl.textContent = `版本 ${currentIndex + 1}/${versions.length}`;
         prevVerBtn.disabled = currentIndex === 0;
         nextVerBtn.disabled = currentIndex === versions.length - 1;
       } else {
@@ -522,9 +697,17 @@
         versionPagerEl.classList.remove("flex");
       }
 
-      // 同步底部风格按钮高亮
+      // 2) 当前版本独立连续局部撤销栈提示条
+      if (currentVer.undoStack.length > 0) {
+        undoStackBar.classList.remove("hidden");
+        undoCountLabel.textContent = `本版已局部微调 ${currentVer.undoStack.length} 处（仅作用于当前版本）`;
+      } else {
+        undoStackBar.classList.add("hidden");
+      }
+
+      // 3) 底部风格标签高亮同步
       document.querySelectorAll(".style-pill").forEach(btn => {
-        if (versions[currentIndex].styleKey && btn.dataset.style === versions[currentIndex].styleKey) {
+        if (btn.dataset.style === currentVer.styleKey) {
           btn.classList.add("bg-[#1664FF]", "text-white", "border-[#1664FF]");
           btn.classList.remove("bg-slate-50", "text-slate-700", "border-slate-200");
         } else {
@@ -535,7 +718,7 @@
 
       aiTextEl.innerHTML = "";
 
-      // 情况 A：当前处于划词选中状态 -> 精确切分 [0, start) + [start, end) + [end, len)
+      // A. 当前处于划词选中状态 -> 精确锁定前后文 [0, start) 与 [end, len)
       if (selectionRange && selectionRange.end > selectionRange.start) {
         const { start, end } = selectionRange;
         const prefix = fullText.slice(0, start);
@@ -563,7 +746,7 @@
         return;
       }
 
-      // 情况 B：刚刚完成局部替换 -> 绿色高亮展示新替换片段
+      // B. 刚刚完成局部替换 -> 绿色微高亮展示替换片段
       if (highlightReplacedRange && highlightReplacedRange.end >= highlightReplacedRange.start) {
         const { start, end } = highlightReplacedRange;
         const prefix = fullText.slice(0, start);
@@ -571,41 +754,39 @@
         const suffix = fullText.slice(end);
 
         if (prefix) aiTextEl.appendChild(document.createTextNode(prefix));
-
         const spanRep = document.createElement("span");
         spanRep.className = "replaced-selection-mark";
         spanRep.textContent = replaced;
         aiTextEl.appendChild(spanRep);
-
         if (suffix) aiTextEl.appendChild(document.createTextNode(suffix));
         return;
       }
 
-      // 情况 C：开启了“点词微调”辅助模式 -> 智能切分短语/词/Emoji 方便单手点击
+      // C. 单手“点词微调”辅助分词模式
       if (quickTapMode) {
         renderQuickTappableTokens(fullText);
         return;
       }
 
-      // 情况 D：默认纯净文本展示（无任何预设划线，支持任意原生拖选）
+      // D. 默认纯净文本展示（保留换行）
+      aiTextEl.style.whiteSpace = "pre-line";
       aiTextEl.textContent = fullText;
     }
 
-    // 点词辅助模式下的智能分词渲染（覆盖开头、中间、结尾的词/成语/半句/Emoji）
     function renderQuickTappableTokens(fullText) {
-      // 按标点、常见词组和 Emoji 切分，保证每个词或短语都可独立点击
-      const tokenRegex = /(极限拉扯|限时返场|画上句号|一稿过|一路升级|双向奔赴|一稿通关|顺顺利利|方案|工位|加班|定稿|收工|充电|🙏|✨|🍀|☕|[，。！？：；“”]+)/g;
+      aiTextEl.style.whiteSpace = "pre-line";
+      const regex = SCENARIOS[currentSceneKey].tokenRegex;
+      regex.lastIndex = 0;
       let lastIdx = 0;
       let match;
 
-      while ((match = tokenRegex.exec(fullText)) !== null) {
+      while ((match = regex.exec(fullText)) !== null) {
         if (match.index > lastIdx) {
-          const plainChunk = fullText.slice(lastIdx, match.index);
-          appendClickableChunk(plainChunk, lastIdx);
+          appendClickableChunk(fullText.slice(lastIdx, match.index), lastIdx);
         }
         const token = match[0];
-        const isPunctuation = /^[，。！？：；“”]+$/.test(token);
-        if (isPunctuation) {
+        const isPunct = /^[，。！？：；（）•\n]+$/.test(token);
+        if (isPunct) {
           aiTextEl.appendChild(document.createTextNode(token));
         } else {
           appendClickableChunk(token, match.index);
@@ -630,7 +811,7 @@
     }
 
     // =========================================================================
-    // 5. 原生自由划词监听（任意字符起止位置：词/成语/半句/整句/Emoji）
+    // 6. 原生自由划词监听 + 极端选区边界兜底检测（单字过窄 / >85%过宽）
     // =========================================================================
     function handleNativeTextSelection() {
       if (isStreaming) return;
@@ -638,10 +819,8 @@
       if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
 
       const range = sel.getRangeAt(0);
-      // 确保选区在 AI 回复文本容器内部
       if (!aiTextEl.contains(range.commonAncestorContainer)) return;
 
-      // 计算选区相对于 aiTextEl 纯文本的精确字符起止索引 [start, end)
       const preSelectionRange = range.cloneRange();
       preSelectionRange.selectNodeContents(aiTextEl);
       preSelectionRange.setEnd(range.startContainer, range.startOffset);
@@ -649,22 +828,15 @@
       const selectedStr = range.toString();
       const end = start + selectedStr.length;
 
-      // 清除浏览器原生蓝色选区，接管为稳定可控的自定义选区
       sel.removeAllRanges();
-
       if (end <= start || !selectedStr.trim()) return;
 
       activateSelection(start, end);
     }
 
-    document.addEventListener("mouseup", () => {
-      setTimeout(handleNativeTextSelection, 10);
-    });
-    document.addEventListener("touchend", () => {
-      setTimeout(handleNativeTextSelection, 60);
-    });
+    document.addEventListener("mouseup", () => setTimeout(handleNativeTextSelection, 10));
+    document.addEventListener("touchend", () => setTimeout(handleNativeTextSelection, 60));
 
-    // 激活任意区间选区与悬浮微调面板
     function activateSelection(start, end) {
       const fullText = versions[currentIndex].text;
       const selectedStr = fullText.slice(start, end);
@@ -673,14 +845,19 @@
       hideConfirmBar();
       selectionRange = { start, end, text: selectedStr };
 
-      // 识别选区类型（单字/词、成语、Emoji、半句/整句）用于友好提示
+      const totalChars = Array.from(fullText).length;
       const charCount = Array.from(selectedStr).length;
+      const ratio = charCount / Math.max(1, totalChars);
       const isEmojiOnly = /^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+$/u.test(selectedStr);
+
+      // 识别选区粒度标签
       let typeLabel = `${charCount}字`;
       if (isEmojiOnly) {
-        typeLabel = "表情";
+        typeLabel = "表情符号";
+      } else if (charCount === 1) {
+        typeLabel = "单字边界";
       } else if (charCount === 4) {
-        typeLabel = "成语/短语";
+        typeLabel = "成语/四字词";
       } else if (charCount <= 3) {
         typeLabel = "词语";
       } else {
@@ -690,7 +867,30 @@
       const displaySnippet = charCount > 10 ? selectedStr.slice(0, 10) + "…" : selectedStr;
       selectedPreviewPillEl.textContent = `已选：“${displaySnippet}” (${typeLabel})`;
 
-      // 显示锁定保护提示 & 悬浮微调工具栏
+      // 极端选区边界兜底规则判断
+      edgeGuardBanner.classList.add("hidden");
+      edgeGuardActionBtn.classList.add("hidden");
+
+      if (!isEmojiOnly && charCount === 1) {
+        // 规则 1：单字过窄选区非阻断友好提示
+        edgeGuardBanner.className = "mb-2 rounded-lg px-2 py-1.5 text-[10.5px] flex items-center justify-between gap-2 bg-amber-500/15 border border-amber-400/40 text-amber-200";
+        edgeGuardText.textContent = "💡 仅选中 1 个单字，建议选中完整词组或半句，改写衔接更自然";
+        edgeGuardBanner.classList.remove("hidden");
+      } else if (ratio >= 0.85) {
+        // 规则 2：选区覆盖 >85% 全文，智能引导直接使用底部全局风格标签
+        edgeGuardBanner.className = "mb-2 rounded-lg px-2 py-1.5 text-[10.5px] flex items-center justify-between gap-2 bg-blue-500/20 border border-blue-400/40 text-blue-200";
+        edgeGuardText.textContent = "🎯 已选绝大部分内容，建议直接用底部「一键风格标签」全局重塑";
+        edgeGuardActionBtn.classList.remove("hidden");
+        edgeGuardActionBtn.onclick = () => {
+          cancelSelection();
+          const dock = document.getElementById("bottomDock");
+          dock.classList.add("guide-pulse");
+          setTimeout(() => dock.classList.remove("guide-pulse"), 2200);
+          showToast("请直接点击底部任意风格标签进行全局改写");
+        };
+        edgeGuardBanner.classList.remove("hidden");
+      }
+
       lockBadgeEl.classList.remove("hidden");
       lockBadgeEl.classList.add("flex");
       inlineToolbarEl.classList.remove("hidden");
@@ -700,6 +900,7 @@
 
     function cancelSelection() {
       selectionRange = null;
+      edgeGuardBanner.classList.add("hidden");
       lockBadgeEl.classList.add("hidden");
       lockBadgeEl.classList.remove("flex");
       inlineToolbarEl.classList.add("hidden");
@@ -707,22 +908,20 @@
     }
 
     // =========================================================================
-    // 6. 智能局部改写生成逻辑（保证未选中前缀与后缀 100% 字符级不变）
+    // 7. 局部改写生成与连续多步撤销栈（压栈 + 撤销上一步 + 恢复本版初稿）
     // =========================================================================
     function generateLocalReplacement(selectedText, mode, customPrompt = "") {
       const trimmed = selectedText.trim();
       const isEmoji = /^[\p{Emoji_Presentation}\p{Extended_Pictographic}]+$/u.test(trimmed);
 
-      // 1) 用户输入了自定义指令（如“换成改PPT”、“换成松弛感一点”）
       if (customPrompt) {
         const clean = customPrompt.replace(/^(把|将)?.*?(改成|换成|改为|替换为)/, "").trim();
         if (clean) return clean;
       }
 
-      // 2) 匹配内置多粒度词典（单词/成语/半句/表情）
       const entry = SMART_LEXICON.find(item => item.keys.includes(trimmed));
       if (entry) {
-        const pool = entry[mode] || entry.synonym || entry.idiom || entry.emoji;
+        const pool = entry[mode] || entry.synonym || entry.softer || entry.direct || entry.idiom || entry.emoji;
         if (pool && pool.length > 0) {
           const choice = pool[variantCycle % pool.length];
           variantCycle++;
@@ -730,19 +929,22 @@
         }
       }
 
-      // 3) 针对 Emoji 的通用切换
       if (isEmoji || mode === "emoji") {
-        const emojis = ["✨", "🍀", "☕", "🌟", "💪", "🌈"];
+        const emojis = ["✨", "🍀", "☕", "🌟", "💪", "🤝"];
         const nextEmoji = emojis[variantCycle % emojis.length];
         variantCycle++;
         return isEmoji ? nextEmoji : `${trimmed}${nextEmoji}`;
       }
 
-      // 4) 针对任意自由拖选片段的智能兜底改写（根据长度与语气模式自适应）
       const charLen = Array.from(trimmed).length;
       if (mode === "shorter") {
-        if (charLen <= 2) return trimmed;
-        return trimmed.slice(0, Math.max(2, Math.ceil(charLen * 0.55)));
+        return charLen <= 2 ? trimmed : trimmed.slice(0, Math.max(2, Math.ceil(charLen * 0.58)));
+      }
+      if (mode === "direct") {
+        return trimmed.replace(/稍微|有点|大概|麻烦|～/g, "").replace(/啦/g, "");
+      }
+      if (mode === "softer") {
+        return trimmed.replace(/务必|必须|！/g, "~").replace(/死磕|极限拉扯/g, "耐心磨合");
       }
       if (mode === "idiom") {
         const idioms = ["精益求精", "稳步推进", "如期而至", "事半功倍", "顺理成章"];
@@ -750,24 +952,13 @@
         variantCycle++;
         return charLen <= 4 ? pick : `${trimmed}（${pick}）`;
       }
-      if (mode === "softer") {
-        return trimmed
-          .replace(/死磕|极限拉扯/g, "耐心磨合")
-          .replace(/眼都花了/g, "反复确认了好几遍")
-          .replace(/无奈|折腾/g, "小插曲")
-          .replace(/！/g, "~");
-      }
 
-      // 默认“换个说法”智能同义重组
       return trimmed
         .replace(/方案/g, "稿子")
         .replace(/下午/g, "半天")
-        .replace(/依然/g, "还是")
         .replace(/顺顺利利/g, "顺顺当当")
-        .replace(/加班/g, "忙活")
-        .replace(/定稿/g, "敲定")
-        .replace(/收工/g, "下班")
-        + (trimmed.endsWith("了") ? "呢" : "");
+        .replace(/今天下班前/g, "今晚下班之前")
+        .replace(/初稿/g, "首版草稿");
     }
 
     function applyInlineRewrite(mode) {
@@ -780,7 +971,7 @@
       if (isStreaming || !selectionRange) return;
       const customVal = inlineCustomInput.value.trim();
       if (!customVal) {
-        showToast("请输入想替换的内容或微调要求");
+        showToast("请输入局部修改要求");
         inlineCustomInput.focus();
         return;
       }
@@ -789,22 +980,18 @@
       executeExactSliceReplacement(replacement);
     }
 
-    // 核心：对 [start, end) 执行精确局部流式替换，prefix 与 suffix 100% 物理不变
     function executeExactSliceReplacement(newSegment) {
-      const currentFullText = versions[currentIndex].text;
+      const currentVer = versions[currentIndex];
+      const currentFullText = currentVer.text;
       const { start, end } = selectionRange;
 
-      // 严格物理锁定前缀与后缀
+      // 100% 物理锁定未选中前后缀
       const lockedPrefix = currentFullText.slice(0, start);
       const lockedSuffix = currentFullText.slice(end);
 
-      lastEditSnapshot = {
-        previousText: currentFullText,
-        start,
-        end
-      };
+      // 将修改前的快照压入当前版本独立的撤销栈
+      currentVer.undoStack.push(currentFullText);
 
-      // 隐藏浮窗，进入局部流式生成
       inlineToolbarEl.classList.add("hidden");
       isStreaming = true;
 
@@ -840,11 +1027,8 @@
           isStreaming = false;
           selectionRange = null;
 
-          // 更新当前版本文本（lockedPrefix + newSegment + lockedSuffix）
-          const updatedFullText = lockedPrefix + newSegment + lockedSuffix;
-          versions[currentIndex].text = updatedFullText;
+          currentVer.text = lockedPrefix + newSegment + lockedSuffix;
 
-          // 隐藏顶部锁定徽标，展示底部“保留/还原”确认条
           lockBadgeEl.classList.add("hidden");
           lockBadgeEl.classList.remove("flex");
           inlineConfirmBarEl.classList.remove("hidden");
@@ -856,24 +1040,35 @@
             }
           });
         }
-      }, 28);
+      }, 24);
     }
 
     function confirmInlineChange() {
       hideConfirmBar();
-      lastEditSnapshot = null;
       renderTextDisplay();
       showToast("✓ 已保留局部修改");
     }
 
-    function revertInlineChange() {
-      if (lastEditSnapshot) {
-        versions[currentIndex].text = lastEditSnapshot.previousText;
-        lastEditSnapshot = null;
-      }
+    // 撤销当前版本的最近一步局部修改
+    function undoLastLocalEdit() {
+      const currentVer = versions[currentIndex];
+      if (!currentVer.undoStack.length) return;
+      currentVer.text = currentVer.undoStack.pop();
       hideConfirmBar();
+      cancelSelection();
       renderTextDisplay();
-      showToast("已还原为原词/句");
+      showToast("↩ 已撤销上一步局部修改");
+    }
+
+    // 一键恢复当前版本的初始生成稿（清空本版局部撤销栈）
+    function restoreVersionInitial() {
+      const currentVer = versions[currentIndex];
+      currentVer.text = currentVer.initialText;
+      currentVer.undoStack = [];
+      hideConfirmBar();
+      cancelSelection();
+      renderTextDisplay();
+      showToast("⟲ 已恢复当前版本的初始生成稿");
     }
 
     function hideConfirmBar() {
@@ -881,7 +1076,7 @@
     }
 
     // =========================================================================
-    // 7. 策略一：全局一键风格标签 + 版本翻页器
+    // 8. 策略一：全局一键风格标签（各版本独立隔离互不污染）
     // =========================================================================
     function applyGlobalStyle(styleKey) {
       if (isStreaming) return;
@@ -892,19 +1087,23 @@
       if (existingIdx !== -1) {
         currentIndex = existingIdx;
         streamFullVersion(versions[currentIndex].text);
-        showToast(`已切换至「${versions[currentIndex].label}」`);
+        showToast(`已切换至「${versions[currentIndex].label}」（独立保留本版修改）`);
         return;
       }
 
-      const preset = STYLE_PRESETS[styleKey];
+      const tagConfig = SCENARIOS[currentSceneKey].styleTags.find(t => t.key === styleKey);
+      if (!tagConfig) return;
+
       versions.push({
-        label: preset.label,
-        text: preset.text,
-        styleKey
+        label: tagConfig.label,
+        text: tagConfig.text,
+        initialText: tagConfig.text,
+        styleKey,
+        undoStack: []
       });
       currentIndex = versions.length - 1;
-      streamFullVersion(preset.text);
-      showToast(`已生成「${preset.label}」，支持左上角翻页对比`);
+      streamFullVersion(tagConfig.text);
+      showToast(`已生成「${tagConfig.label}」，原版修改已独立隔离保存`);
     }
 
     function streamFullVersion(targetText) {
@@ -925,7 +1124,7 @@
           isStreaming = false;
           renderTextDisplay();
         }
-      }, 14);
+      }, 12);
     }
 
     function switchVersion(delta) {
@@ -939,7 +1138,34 @@
     }
 
     // =========================================================================
-    // 8. 辅助功能（点词模式切换、复制全文、点赞、重置）
+    // 9. 边界规则与异常降级模拟演示（供面试官/评审体验兜底能力）
+    // =========================================================================
+    function toggleGuardrailDrawer() {
+      document.getElementById("guardrailDrawer").classList.toggle("hidden");
+    }
+
+    function simulateSingleCharEdge() {
+      if (isStreaming) return;
+      toggleGuardDrawer();
+      activateSelection(0, 1);
+    }
+
+    function simulateOverSelectEdge() {
+      if (isStreaming) return;
+      toggleGuardDrawer();
+      const len = versions[currentIndex].text.length;
+      activateSelection(0, Math.max(1, Math.floor(len * 0.92)));
+    }
+
+    function simulateModelBoundaryFallback() {
+      if (isStreaming) return;
+      toggleGuardDrawer();
+      cancelSelection();
+      showToast("🛡️ 拦截异常：模型输出越界修改非选区，已自动降级保底，锁定正文 0 丢失");
+    }
+
+    // =========================================================================
+    // 10. 辅助交互（点词微调、复制、点赞、Toast）
     // =========================================================================
     function toggleQuickTapMode() {
       if (isStreaming) return;
@@ -951,7 +1177,7 @@
         tapModeBtn.textContent = "👆 点词微调：开";
         tapModeBtn.classList.remove("bg-slate-100", "text-slate-600");
         tapModeBtn.classList.add("bg-blue-50", "text-[#1664FF]", "border", "border-blue-200");
-        showToast("已开启点词辅助：直接点击文中任意词句或表情即可改写");
+        showToast("已开启点词模式：直接点击文中任意词句或表情即可微调");
       } else {
         tapModeBtn.textContent = "👆 点词微调：关";
         tapModeBtn.classList.add("bg-slate-100", "text-slate-600");
@@ -965,35 +1191,17 @@
       const helper = document.getElementById("clipboardHelper");
       helper.value = fullText;
       helper.select();
-      try {
-        document.execCommand("copy");
-      } catch (e) {}
+      try { document.execCommand("copy"); } catch (e) {}
 
       cancelSelection();
       hideConfirmBar();
       renderTextDisplay();
-      showToast("✅ 已复制最新版本全文");
+      showToast("✅ 已复制当前版本全文");
     }
 
     function toggleLike(btn) {
       btn.classList.toggle("text-[#1664FF]");
       showToast(btn.classList.contains("text-[#1664FF]") ? "感谢点赞反馈" : "已取消点赞");
-    }
-
-    function resetDemo() {
-      if (isStreaming) return;
-      versions = [{ ...STYLE_PRESETS.default }];
-      currentIndex = 0;
-      selectionRange = null;
-      lastEditSnapshot = null;
-      variantCycle = 0;
-      quickTapMode = false;
-      tapModeBtn.textContent = "👆 点词微调：关";
-      tapModeBtn.className = "text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#1664FF] transition";
-      cancelSelection();
-      hideConfirmBar();
-      renderTextDisplay();
-      showToast("已重置为初始状态");
     }
 
     let toastTimer = null;
@@ -1006,11 +1214,11 @@
       toastTimer = setTimeout(() => {
         toastEl.classList.remove("opacity-100");
         toastEl.classList.add("opacity-0");
-      }, 1900);
+      }, 2200);
     }
 
-    // 初始化渲染
-    renderTextDisplay();
+    // 默认启动「社交朋友圈」场景
+    switchScenario("social");
   </script>
 </body>
 </html>
