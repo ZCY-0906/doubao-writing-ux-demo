@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>豆包 · 日常写作优化交互原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #e2e8f0 100%);
+    }
+
+    /* 隐藏滚动条但保留滚动能力 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 悬浮工具栏弹出动效 */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: translateY(6px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-pop-in {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 流式打字光标闪烁 */
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    .typing-cursor::after {
+      content: "▍";
+      color: #2563eb;
+      animation: blink 0.8s infinite;
+      margin-left: 2px;
+    }
+
+    /* 局部可点击句子的微呼吸引导提示 */
+    .editable-sentence {
+      transition: all 0.2s ease;
+      border-bottom: 1.5px dashed #93c5fd;
+      background-color: rgba(239, 246, 255, 0.55);
+      border-radius: 6px;
+      padding: 2px 4px;
+      margin: 0 -2px;
+      cursor: pointer;
+    }
+    .editable-sentence:hover {
+      background-color: #dbeafe;
+      border-bottom-color: #3b82f6;
+    }
+    .editable-sentence.selected {
+      background-color: #dbeafe;
+      border-bottom: 1.5px solid #2563eb;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.22);
+      color: #1e3a8a;
+    }
+    .editable-sentence.modified {
+      background-color: #eff6ff;
+      border-bottom: 1.5px solid #60a5fa;
+    }
+
+    /* 上下文锁定保护态 */
+    .context-locked {
+      opacity: 0.48;
+      transition: opacity 0.25s ease;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center py-4 px-2 sm:py-8">
+
+  <!-- 顶部原型说明小徽标（手机框外，方便作品集展示） -->
+  <div class="mb-3 flex items-center gap-2 text-xs text-slate-500 bg-white/80 backdrop-blur px-3.5 py-1.5 rounded-full shadow-sm border border-slate-200/70">
+    <span class="inline-block w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+    <span>可交互移动端原型 · 支持点击底部风格标签 & 点击中间句局部改写</span>
+  </div>
+
+  <!-- 仿真手机外壳 -->
+  <div class="relative w-full max-w-[396px] h-[812px] max-h-[90vh] bg-[#F6F7F9] rounded-[46px] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] border-[10px] border-slate-900 flex flex-col overflow-hidden">
+
+    <!-- 顶部 iOS 状态栏 + 灵动岛 -->
+    <div class="bg-white pt-2.5 pb-1.5 px-6 flex items-center justify-between text-[12px] font-semibold text-slate-800 select-none shrink-0">
+      <span>14:25</span>
+      <div class="w-24 h-5 bg-slate-950 rounded-full flex items-center justify-end pr-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400/80"></span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <!-- 信号图标 -->
+        <svg class="w-3.5 h-3.5 text-slate-800" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M2 20h2v-4H2v4zm4 0h2v-7H6v7zm4 0h2v-10h-2v10zm4 0h2V7h-2v13zm4 0h2V4h-2v16z"/>
+        </svg>
+        <!-- 电池图标 -->
+        <div class="w-5 h-2.5 border border-slate-800 rounded-[3px] p-[1px] flex items-center">
+          <div class="w-3.5 h-full bg-slate-800 rounded-[1px]"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 豆包 App 顶部导航栏 -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-100 px-4 py-2.5 flex items-center justify-between shrink-0 z-10">
+      <div class="flex items-center gap-2.5">
+        <!-- 豆包仿真头像 -->
+        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-500 to-sky-400 flex items-center justify-center text-white font-bold text-sm shadow-sm">
+          豆
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-[15px] font-semibold text-slate-900 leading-tight">豆包 · 日常写作优化</h1>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-tight mt-0.5">内容由 AI 生成 · 交互体验原型</p>
+        </div>
+      </div>
+
+      <!-- 重置演示按钮 -->
+      <button
+        id="resetBtn"
+        onclick="resetDemo()"
+        class="text-xs font-medium text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 active:scale-95 transition px-2.5 py-1.5 rounded-full flex items-center gap-1"
+        title="恢复到初始状态"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span>重置演示</span>
+      </button>
+    </header>
+
+    <!-- 中间聊天对话滚动区 -->
+    <main id="chatContainer" class="flex-1 overflow-y-auto no-scrollbar px-3.5 py-4 space-y-4">
+
+      <!-- 用户短句输入气泡 -->
+      <div class="flex justify-end">
+        <div class="max-w-[84%] bg-[#1664FF] text-white text-[14px] leading-[1.55] px-3.5 py-2.5 rounded-2xl rounded-tr-sm shadow-sm">
+          帮我写一段发朋友圈的周末加班吐槽，不要太负能量，中间想提到改了一下午方案但还是没定稿，最后希望下周顺顺利利
+        </div>
+      </div>
+
+      <!-- AI 助手回复气泡（核心交互载体） -->
+      <div class="flex flex-col items-start">
+        <div class="w-full bg-white rounded-2xl rounded-tl-sm p-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.05)] border border-slate-100 relative">
+
+          <!-- 气泡顶部状态栏：版本翻页器 + 当前风格徽标 + 上下文锁定提示 -->
+          <div class="flex items-center justify-between mb-2.5 min-h-[24px]">
+            <div class="flex items-center gap-1.5">
+              <!-- 版本翻页器（切换风格后出现） -->
+              <div id="versionPager" class="hidden items-center bg-slate-100 text-slate-600 rounded-full px-2 py-0.5 text-[11px] font-medium select-none">
+                <button onclick="switchVersion(-1)" id="prevVerBtn" class="px-1 hover:text-blue-600 disabled:opacity-30" title="上一版">&lt;</button>
+                <span id="versionIndicator" class="mx-1 font-semibold text-slate-700">1/1</span>
+                <button onclick="switchVersion(1)" id="nextVerBtn" class="px-1 hover:text-blue-600 disabled:opacity-30" title="下一版">&gt;</button>
+              </div>
+
+              <!-- 当前风格标签徽标 -->
+              <span id="styleBadge" class="text-[11px] font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
+                默认推荐版
+              </span>
+            </div>
+
+            <!-- 锁定保护徽标（仅在选中局部句时显示） -->
+            <div id="lockBadge" class="hidden items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full animate-pop-in">
+              <svg class="w-3 h-3 text-amber-600" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
+              </svg>
+              <span>前后文已锁定不变</span>
+            </div>
+          </div>
+
+          <!-- 局部微调悬浮工具栏（点击中间句时在上方弹出） -->
+          <div id="inlineToolbar" class="hidden mb-2.5 bg-slate-900 text-white rounded-xl p-2.5 shadow-xl border border-slate-700/80 animate-pop-in">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-1.5 text-[11px] text-blue-300 font-medium">
+                <span>✨ AI 局部微调</span>
+                <span class="text-slate-400">· 仅替换选中句</span>
+              </div>
+              <button onclick="closeInlineToolbar()" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
+            </div>
+
+            <!-- 快捷局部改写胶囊 -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2">
+              <button onclick="applyInlineRewrite('rewrite')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-blue-600 text-slate-100 px-2.5 py-1 rounded-lg border border-slate-700 transition">
+                🔄 重写这句
+              </button>
+              <button onclick="applyInlineRewrite('casual')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-blue-600 text-slate-100 px-2.5 py-1 rounded-lg border border-slate-700 transition">
+                💬 更自然口语
+              </button>
+              <button onclick="applyInlineRewrite('polite')" class="shrink-0 text-[11px] bg-slate-800 hover:bg-blue-600 text-slate-100 px-2.5 py-1 rounded-lg border border-slate-700 transition">
+                🌸 更委婉点
+              </button>
+            </div>
+
+            <!-- 自由指令微调输入框 -->
+            <div class="flex items-center gap-1.5 bg-slate-800/90 rounded-lg px-2.5 py-1.5 border border-slate-700 focus-within:border-blue-400">
+              <input
+                id="inlineCustomInput"
+                type="text"
+                placeholder="告诉豆包这句怎么改（前后不变）…"
+                class="w-full bg-transparent text-[12px] text-white placeholder-slate-400 focus:outline-none"
+                onkeydown="if(event.key==='Enter') handleCustomInlineSubmit()"
+              />
+              <button
+                onclick="handleCustomInlineSubmit()"
+                class="shrink-0 bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-medium px-2 py-1 rounded-md transition"
+              >
+                改写
+              </button>
+            </div>
+          </div>
+
+          <!-- 正文三段式结构（开头 + 可点击中间句 + 结尾） -->
+          <div id="textBody" class="text-[14.5px] leading-[1.72] text-slate-800 tracking-[0.01em]">
+            <span id="prefixText">周末加班体验卡限时返场：别人在晒咖啡和阳光，我在工位跟方案极限拉扯。</span><span
+              id="middleText"
+              onclick="selectMiddleSentence()"
+              class="editable-sentence"
+              title="点击体验局部改写"
+            >改了一下午，版本号一路升级到 V18，定稿却依然在路上，看来它也想多过个周末。</span><span id="suffixText">算了，先放过方案也放过自己，收工充电！希望下周少一点“再改改”，多一点“一把过”，工作顺顺利利。</span>
+          </div>
+
+          <!-- 局部修改完成后的微确认条（保留修改 / 还原原句） -->
+          <div id="inlineConfirmBar" class="hidden mt-2.5 pt-2 border-t border-blue-100 flex items-center justify-between text-xs animate-pop-in">
+            <span class="text-blue-600 font-medium flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+              已局部替换选中句，前后文未改动
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="confirmInlineChange()" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md font-medium transition">
+                ✓ 保留修改
+              </button>
+              <button onclick="revertInlineChange()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-md font-medium transition">
+                ✕ 还原原句
+              </button>
+            </div>
+          </div>
+
+          <!-- 交互提示小字（引导点击中间句） -->
+          <div id="tapHint" class="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
+            <svg class="w-3.5 h-3.5 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/>
+            </svg>
+            <span>轻触上方浅蓝虚线句子，可锁定上下文仅改写中间句</span>
+          </div>
+
+          <!-- 交互一：场景化动态“一键风格标签” -->
+          <div class="mt-3 pt-2.5 border-t border-slate-100">
+            <div class="text-[11px] text-slate-400 mb-1.5 font-medium">一键换风格（全局重塑）：</div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button
+                onclick="applyGlobalStyle('natural')"
+                data-style="natural"
+                class="style-pill shrink-0 text-[12px] font-medium px-2.5 py-1.5 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-slate-700 transition active:scale-95"
+              >
+                ✨ 更自然口语
+              </button>
+              <button
+                onclick="applyGlobalStyle('humor')"
+                data-style="humor"
+                class="style-pill shrink-0 text-[12px] font-medium px-2.5 py-1.5 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-slate-700 transition active:scale-95"
+              >
+                😄 加点幽默梗
+              </button>
+              <button
+                onclick="applyGlobalStyle('concise')"
+                data-style="concise"
+                class="style-pill shrink-0 text-[12px] font-medium px-2.5 py-1.5 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-slate-700 transition active:scale-95"
+              >
+                ✂️ 精简一半
+              </button>
+            </div>
+          </div>
+
+          <!-- 气泡底部常规操作栏（复制全文、朗读、赞、踩） -->
+          <div class="mt-3 pt-2 flex items-center justify-between text-slate-400">
+            <div class="flex items-center gap-3.5">
+              <!-- 复制全文 -->
+              <button onclick="copyFullText()" class="flex items-center gap-1 text-xs text-slate-500 hover:text-blue-600 transition py-1" title="复制全文">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+                </svg>
+                <span>复制全文</span>
+              </button>
+              <!-- 朗读 -->
+              <button onclick="showToast('已模拟开启语音朗读')" class="hover:text-slate-700 transition p-1" title="朗读">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <path d="M15.54 8.46a5 5 0 010 7.07"></path>
+                </svg>
+              </button>
+              <!-- 点赞 -->
+              <button onclick="toggleLike(this)" class="hover:text-blue-600 transition p-1" title="点赞">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3zM7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3"></path>
+                </svg>
+              </button>
+              <!-- 点踩 -->
+              <button onclick="showToast('已记录反馈，将持续优化生成效果')" class="hover:text-slate-700 transition p-1" title="踩">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path d="M10 15v4a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3zm7-13h2.67A2.31 2.31 0 0122 4v7a2.31 2.31 0 01-2.33 2H17"></path>
+                </svg>
+              </button>
+            </div>
+
+            <span class="text-[10px] text-slate-300">Doubao UI Demo</span>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 底部操作引导提示条 + 仿真输入框 -->
+    <footer class="bg-white border-t border-slate-100 px-3.5 pt-2 pb-5 shrink-0">
+      <!-- 引导提示横幅 -->
+      <div class="mb-2 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl px-3 py-1.5 flex items-center gap-2 text-[11px] text-slate-600">
+        <span class="text-blue-600 font-bold">💡 体验指引：</span>
+        <span class="leading-snug">点气泡底部的<b>风格标签</b>体验全局切换；点正文中的<b>中间句</b>体验锁定上下文局部微调。</span>
+      </div>
+
+      <!-- 仿真豆包底部输入框 -->
+      <div class="flex items-center gap-2 bg-[#F2F3F5] rounded-full px-3.5 py-2">
+        <div class="w-6 h-6 rounded-full bg-white flex items-center justify-center text-slate-600 shadow-xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+        </div>
+        <input
+          type="text"
+          readonly
+          onclick="showToast('当前为日常写作改写演示，请直接点击上方气泡体验交互')"
+          placeholder="发消息或按住说话..."
+          class="flex-1 bg-transparent text-[13px] text-slate-600 placeholder-slate-400 focus:outline-none cursor-pointer"
+        />
+        <div class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 底部 iPhone Home 指示条 -->
+      <div class="mt-3 flex justify-center">
+        <div class="w-32 h-1 bg-slate-900 rounded-full opacity-80"></div>
+      </div>
+    </footer>
+
+    <!-- 居中轻量化 Toast 提示框 -->
+    <div
+      id="toast"
+      class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-slate-900/90 backdrop-blur text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg z-50 text-center max-w-[80%]"
+    >
+      提示信息
+    </div>
+
+    <!-- 隐藏文本域用于安全剪贴板复制 -->
+    <textarea id="clipboardHelper" class="sr-only" aria-hidden="true"></textarea>
+  </div>
+
+  <script>
+    // 预设多风格文案库（每套均保持“开头 + 可局部微调的中间句 + 结尾”三段结构）
+    const STYLE_PRESETS = {
+      default: {
+        label: "默认推荐版",
+        prefix: "周末加班体验卡限时返场：别人在晒咖啡和阳光，我在工位跟方案极限拉扯。",
+        middle: "改了一下午，版本号一路升级到 V18，定稿却依然在路上，看来它也想多过个周末。",
+        suffix: "算了，先放过方案也放过自己，收工充电！希望下周少一点“再改改”，多一点“一把过”，工作顺顺利利。"
+      },
+      natural: {
+        label: "更自然口语",
+        prefix: "难得周末还跑来加了个班，",
+        middle: "一下午光顾着跟方案死磕了，改来改去还是没能最终定稿，多少有点无奈。",
+        suffix: "不过也算往前推了一大步，先下班歇会儿吧，希望下周一切顺顺利利，别再折腾啦。"
+      },
+      humor: {
+        label: "加点幽默梗",
+        prefix: "周末加班副本已开启，别人享受生活，我和我的电脑在工位双向奔赴。",
+        middle: "一下午敲键盘敲出火星子，结果方案说“我再想想”，硬是没等来定稿两个字。",
+        suffix: "行吧，尊重方案的独立思考！收工干饭，许愿下周甲方和老板全员“秒过”，万事顺遂！"
+      },
+      concise: {
+        label: "精简一半",
+        prefix: "周末工位限时返场：",
+        middle: "改了一下午方案，依然卡在定稿前一步。",
+        suffix: "先收工充电，祝下周顺顺利利、一稿通关！"
+      }
+    };
+
+    // 局部微调候选句库
+    const INLINE_REWRITES = {
+      rewrite: [
+        "一下午反复打磨了七八版细节，离最终定稿就差临门一脚，看来还得再磨合磨合。",
+        "改了一整个下午，思路越理越顺，但离彻底敲定还差最后一步，先留个小悬念。"
+      ],
+      casual: [
+        "一下午光盯着方案改来改去了，弄到现在还是没定下来，真是有点小头大。",
+        "改了一下午方案，结果还是没能彻底定稿，只能先暂时告一段落啦。"
+      ],
+      polite: [
+        "一下午都在细致调整方案细节，目前还在进一步对齐完善中，暂未最终定稿。",
+        "花了一下午打磨方案框架，还有几处细节需要下周再确认一下，先阶段性收尾。"
+      ]
+    };
+
+    // 应用状态管理
+    let versions = [{ ...STYLE_PRESETS.default }];
+    let currentIndex = 0;
+    let isMiddleSelected = false;
+    let previousMiddleText = "";
+    let rewriteCounter = 0;
+    let isStreaming = false;
+
+    // DOM 引用
+    const prefixEl = document.getElementById("prefixText");
+    const middleEl = document.getElementById("middleText");
+    const suffixEl = document.getElementById("suffixText");
+    const versionPagerEl = document.getElementById("versionPager");
+    const versionIndicatorEl = document.getElementById("versionIndicator");
+    const prevVerBtn = document.getElementById("prevVerBtn");
+    const nextVerBtn = document.getElementById("nextVerBtn");
+    const styleBadgeEl = document.getElementById("styleBadge");
+    const lockBadgeEl = document.getElementById("lockBadge");
+    const inlineToolbarEl = document.getElementById("inlineToolbar");
+    const inlineConfirmBarEl = document.getElementById("inlineConfirmBar");
+    const inlineCustomInput = document.getElementById("inlineCustomInput");
+
+    // 渲染当前版本内容
+    function renderCurrentVersion(animate = false) {
+      const ver = versions[currentIndex];
+      styleBadgeEl.textContent = ver.label;
+
+      // 更新翻页器
+      if (versions.length > 1) {
+        versionPagerEl.classList.remove("hidden");
+        versionPagerEl.classList.add("flex");
+        versionIndicatorEl.textContent = `${currentIndex + 1}/${versions.length}`;
+        prevVerBtn.disabled = currentIndex === 0;
+        nextVerBtn.disabled = currentIndex === versions.length - 1;
+      } else {
+        versionPagerEl.classList.add("hidden");
+        versionPagerEl.classList.remove("flex");
+      }
+
+      // 高亮当前激活的风格按钮
+      document.querySelectorAll(".style-pill").forEach(btn => {
+        if (ver.styleKey && btn.dataset.style === ver.styleKey) {
+          btn.classList.add("bg-blue-600", "text-white", "border-blue-600");
+          btn.classList.remove("bg-slate-50", "text-slate-700", "border-slate-200");
+        } else {
+          btn.classList.remove("bg-blue-600", "text-white", "border-blue-600");
+          btn.classList.add("bg-slate-50", "text-slate-700", "border-slate-200");
+        }
+      });
+
+      if (!animate) {
+        prefixEl.textContent = ver.prefix;
+        middleEl.textContent = ver.middle;
+        suffixEl.textContent = ver.suffix;
+        return;
+      }
+
+      // 模拟 AI 流式输出全文
+      isStreaming = true;
+      prefixEl.textContent = "";
+      middleEl.textContent = "";
+      suffixEl.textContent = "";
+      suffixEl.classList.add("typing-cursor");
+
+      const fullSegments = [
+        { el: prefixEl, text: ver.prefix },
+        { el: middleEl, text: ver.middle },
+        { el: suffixEl, text: ver.suffix }
+      ];
+
+      let segIdx = 0;
+      let charIdx = 0;
+
+      const timer = setInterval(() => {
+        const currentSeg = fullSegments[segIdx];
+        if (charIdx < currentSeg.text.length) {
+          currentSeg.el.textContent += currentSeg.text[charIdx];
+          charIdx++;
+        } else {
+          segIdx++;
+          charIdx = 0;
+          if (segIdx >= fullSegments.length) {
+            clearInterval(timer);
+            suffixEl.classList.remove("typing-cursor");
+            isStreaming = false;
+          }
+        }
+      }, 16);
+    }
+
+    // 交互一：点击全局风格标签
+    function applyGlobalStyle(styleKey) {
+      if (isStreaming) return;
+      closeInlineToolbar();
+      hideConfirmBar();
+
+      // 如果历史中已有该风格，直接切过去；否则新增一个版本
+      const existingIdx = versions.findIndex(v => v.styleKey === styleKey);
+      if (existingIdx !== -1) {
+        currentIndex = existingIdx;
+        renderCurrentVersion(true);
+        showToast(`已切换至「${versions[currentIndex].label}」`);
+        return;
+      }
+
+      const preset = STYLE_PRESETS[styleKey];
+      versions.push({
+        ...preset,
+        styleKey
+      });
+      currentIndex = versions.length - 1;
+      renderCurrentVersion(true);
+      showToast(`已生成「${preset.label}」并支持顶部翻页对比`);
+    }
+
+    // 版本翻页器切换 (< >)
+    function switchVersion(delta) {
+      if (isStreaming) return;
+      const target = currentIndex + delta;
+      if (target < 0 || target >= versions.length) return;
+      closeInlineToolbar();
+      hideConfirmBar();
+      currentIndex = target;
+      renderCurrentVersion(false);
+    }
+
+    // 交互二：点击中间句触发局部选中 & 锁定上下文
+    function selectMiddleSentence() {
+      if (isStreaming) return;
+      isMiddleSelected = true;
+
+      // 锁定首尾上下文
+      prefixEl.classList.add("context-locked");
+      suffixEl.classList.add("context-locked");
+
+      // 高亮中间句并显示悬浮工具栏
+      middleEl.classList.add("selected");
+      lockBadgeEl.classList.remove("hidden");
+      lockBadgeEl.classList.add("flex");
+      inlineToolbarEl.classList.remove("hidden");
+    }
+
+    // 关闭局部微调悬浮工具栏并解除锁定视觉
+    function closeInlineToolbar() {
+      isMiddleSelected = false;
+      prefixEl.classList.remove("context-locked");
+      suffixEl.classList.remove("context-locked");
+      middleEl.classList.remove("selected");
+      lockBadgeEl.classList.add("hidden");
+      lockBadgeEl.classList.remove("flex");
+      inlineToolbarEl.classList.add("hidden");
+    }
+
+    // 执行局部改写（快捷标签）
+    function applyInlineRewrite(type) {
+      if (isStreaming) return;
+      const candidates = INLINE_REWRITES[type];
+      const newSentence = candidates[rewriteCounter % candidates.length];
+      rewriteCounter++;
+      streamMiddleReplacement(newSentence);
+    }
+
+    // 执行自由输入框局部改写
+    function handleCustomInlineSubmit() {
+      if (isStreaming) return;
+      const raw = inlineCustomInput.value.trim();
+      if (!raw) {
+        showToast("请输入想微调的方向，或直接点上方快捷标签");
+        inlineCustomInput.focus();
+        return;
+      }
+
+      // 智能模拟用户自定义微调意图
+      let generated = "";
+      if (raw.includes("PPT") || raw.includes("ppt")) {
+        generated = "改了一下午 PPT，动画和排版调了十几遍还是没定稿，看来它也想多过个周末。";
+      } else if (raw.includes("短") || raw.includes("精简")) {
+        generated = "改了一下午方案，依然没定稿。";
+      } else if (raw.includes("夸张") || raw.includes("幽默")) {
+        generated = "改了一下午方案，版本号已经排到 V99 了，定稿依然在路上狂奔。";
+      } else {
+        // 通用自然融合改写
+        const cleanIntent = raw.replace(/^把|改成|换成/g, "");
+        generated = `一下午都在围绕「${cleanIntent}」反复打磨调整，虽然暂时还没最终定稿，但也算稳步推进啦。`;
+      }
+
+      inlineCustomInput.value = "";
+      streamMiddleReplacement(generated);
+    }
+
+    // 仅流式替换中间句（首尾句 100% 物理不变）
+    function streamMiddleReplacement(newText) {
+      isStreaming = true;
+      previousMiddleText = versions[currentIndex].middle;
+
+      // 收起悬浮框但保持首尾锁定视觉直到完成
+      inlineToolbarEl.classList.add("hidden");
+      middleEl.classList.remove("selected");
+      middleEl.classList.add("modified", "typing-cursor");
+      middleEl.textContent = "";
+
+      let idx = 0;
+      const timer = setInterval(() => {
+        if (idx < newText.length) {
+          middleEl.textContent += newText[idx];
+          idx++;
+        } else {
+          clearInterval(timer);
+          middleEl.classList.remove("typing-cursor");
+          isStreaming = false;
+
+          // 解除首尾置灰，展示微确认条
+          prefixEl.classList.remove("context-locked");
+          suffixEl.classList.remove("context-locked");
+          lockBadgeEl.classList.add("hidden");
+          lockBadgeEl.classList.remove("flex");
+
+          versions[currentIndex].middle = newText;
+          inlineConfirmBarEl.classList.remove("hidden");
+        }
+      }, 22);
+    }
+
+    // 确认保留局部修改
+    function confirmInlineChange() {
+      hideConfirmBar();
+      middleEl.classList.remove("modified");
+      showToast("已保留局部修改");
+    }
+
+    // 还原局部修改前的原句
+    function revertInlineChange() {
+      if (previousMiddleText) {
+        versions[currentIndex].middle = previousMiddleText;
+        middleEl.textContent = previousMiddleText;
+      }
+      hideConfirmBar();
+      middleEl.classList.remove("modified");
+      showToast("已还原为原句");
+    }
+
+    function hideConfirmBar() {
+      inlineConfirmBarEl.classList.add("hidden");
+    }
+
+    // 复制全文（自动清除高亮确认框并提示）
+    function copyFullText() {
+      const ver = versions[currentIndex];
+      const fullText = `${ver.prefix}${ver.middle}${ver.suffix}`;
+
+      const helper = document.getElementById("clipboardHelper");
+      helper.value = fullText;
+      helper.select();
+      try {
+        document.execCommand("copy");
+      } catch (e) {
+        // 兼容处理
+      }
+
+      closeInlineToolbar();
+      hideConfirmBar();
+      middleEl.classList.remove("modified");
+      showToast("✅ 已复制最新版本全文");
+    }
+
+    // 点赞交互
+    function toggleLike(btn) {
+      btn.classList.toggle("text-blue-600");
+      showToast(btn.classList.contains("text-blue-600") ? "感谢点赞反馈" : "已取消点赞");
+    }
+
+    // 重置整个原型演示
+    function resetDemo() {
+      if (isStreaming) return;
+      versions = [{ ...STYLE_PRESETS.default }];
+      currentIndex = 0;
+      previousMiddleText = "";
+      rewriteCounter = 0;
+      closeInlineToolbar();
+      hideConfirmBar();
+      middleEl.classList.remove("modified");
+      renderCurrentVersion(false);
+      showToast("已重置为初始状态");
+    }
+
+    // 轻量化 Toast 提示
+    let toastTimer = null;
+    function showToast(msg) {
+      const toastEl = document.getElementById("toast");
+      toastEl.textContent = msg;
+      toastEl.classList.remove("opacity-0");
+      toastEl.classList.add("opacity-100");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("opacity-100");
+        toastEl.classList.add("opacity-0");
+      }, 1900);
+    }
+
+    // 初始化渲染
+    renderCurrentVersion(false);
+  </script>
+</body>
+</html>
