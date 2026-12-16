@@ -1,0 +1,20 @@
+{
+  "A": {
+    "file": "prompt-a.md",
+    "sha256": "920144a96ee832483aa9e66825a5216df09dfd7257cd59614d7d45b7fa14952e",
+    "system_sha256": "48b15fd9bc3693e0fa2f436914fd6d6e2c7b601366e484f085184939da906bdd",
+    "version": "06A-A-1"
+  },
+  "B": {
+    "file": "prompt-b.md",
+    "sha256": "1b09adc3d4d7e7f0ce37413a4132a968f7923315814433e5dcc7f54e898804fd",
+    "system_sha256": "c2e3413fb4ab8e4a33a432743da9877f03bea690f4633c67919a7780beaae77e",
+    "version": "06A-B-1"
+  },
+  "C": {
+    "file": "prompt-c.md",
+    "sha256": "54f77cefd573c15f8d209e113e3f976d0b00acf4da47b2db6c35fbfbca319d4a",
+    "system_sha256": "2838260f92a575acc6a8fd5b3f6cdd6dabd2548970826203162b4410b30a8bfa",
+    "version": "06A-C-1"
+  }
+}

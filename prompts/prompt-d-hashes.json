@@ -1,0 +1,15 @@
+{
+  "version": "06D-D-1",
+  "system_prompt_sha256": "e7011e03353272ca0bf4b12177af3d511ca0ccc94aee8e139a3e022186475cb8",
+  "user_template": "整段上下文：${fullBefore}\\n选中片段：${targetText}\\n修改要求：${instruction}",
+  "based_on": {
+    "A": "920144a96ee832483aa9e66825a5216df09dfd7257cd59614d7d45b7fa14952e",
+    "B": "1b09adc3d4d7e7f0ce37413a4132a968f7923315814433e5dcc7f54e898804fd",
+    "C": "54f77cefd573c15f8d209e113e3f976d0b00acf4da47b2db6c35fbfbca319d4a"
+  },
+  "note": "Prompt D is a candidate and has not yet been empirically validated.",
+  "file_sha256": "ca38f306f24dbc85a03218d4baa9e40ee6779614a67b69e4bdb8483d95fca74e",
+  "user_template_sha256": "fdfbdd53263d7fb6885470c80590c4795cf55eecd2cf75cd2f2815742bf7bb60",
+  "entry_sha256": "9d0f6f7dfdede44c602768e1b51ed47187f07f9b84aae33d01a35402e26572fb",
+  "status": "candidate_unvalidated"
+}

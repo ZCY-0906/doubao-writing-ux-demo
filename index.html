@@ -311,7 +311,9 @@
       gap: 5px;
     }
 
-    .pop-input-row input {
+    .pop-input-row textarea {
+      font-family: inherit;
+      resize: none;
       flex: 1;
       background: #1e293b;
       border: 1px solid #475569;
@@ -579,7 +581,7 @@
           </div>
           <div class="pop-tags" id="popActionTags"></div>
           <div class="pop-input-row">
-            <input id="customInlineInput" type="text" placeholder="局部要求（其余锁定不变，如：换成语/换表情）" />
+            <textarea id="customInlineInput" rows="1" placeholder="局部要求（其余锁定不变，如：换成语/换表情）"></textarea>
             <button id="runInlineBtn">改写</button>
           </div>
         </div>
@@ -854,6 +856,7 @@
           const s = full.indexOf(tok, cursor);
           const e = s + tok.length;
           cursor = e;
+          if (!tok.trim()) return escapeHtml(tok);
           return `<span class="word-token" data-start="${s}" data-end="${e}">${escapeHtml(tok)}</span>`;
         }).join("");
 
@@ -871,7 +874,7 @@
     }
 
     function splitIntoTokens(text) {
-      const regex = /(\p{Extended_Pictographic}|[a-zA-Z0-9]+|极限拉扯|一稿过|顺顺利利|方案|定稿|进度|评审|会议|通知|要点|周末|加班|改稿|委婉|清晰|口语|幽默|精简|[^\s\p{Extended_Pictographic}])/gu;
+      const regex = /(\s+|\p{Extended_Pictographic}|[a-zA-Z0-9]+|极限拉扯|一稿过|顺顺利利|方案|定稿|进度|评审|会议|通知|要点|周末|加班|改稿|委婉|清晰|口语|幽默|精简|[^\s\p{Extended_Pictographic}])/gu;
       const matches = text.match(regex);
       return matches ? matches : [text];
     }
@@ -880,7 +883,8 @@
       return str
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+        .replace(/>/g, "&gt;")
+        .replace(/\r/g, "&#13;");
     }
 
     function classifyGranularity(selText, totalLen) {
@@ -942,12 +946,20 @@
     };
 
     function sanitizeReplacementText(raw, originalTarget) {
-      let cleaned = String(raw || "").trim();
-      cleaned = cleaned.replace(/^```[a-zA-Z0-9_-]*\s*/g, "").replace(/\s*```$/g, "").trim();
-      cleaned = cleaned.replace(/^`+|`+$/g, "").replace(/\*\*/g, "").trim();
-      const origHasQuotes = /^[“"‘']/.test(originalTarget) && /[”"’']$/.test(originalTarget);
-      if (!origHasQuotes) {
-        cleaned = cleaned.replace(/^[“"‘']|[”"’']$/g, "").trim();
+      // Strip paired delimiters only. Never trim the payload or infer missing spaces.
+      let cleaned = String(raw ?? "");
+      const fence = /^```[a-zA-Z0-9_-]*[ \t]*(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)```$/;
+      const block = cleaned.match(fence);
+      if (block && !block[1].includes("```")) cleaned = block[1];
+
+      const pairs = [["`", "`"], ["**", "**"], ["“", "”"], ["‘", "’"], ['"', '"'], ["'", "'"]];
+      for (const [open, close] of pairs) {
+        if (!cleaned.startsWith(open) || !cleaned.endsWith(close)) continue;
+        if (originalTarget.startsWith(open) && originalTarget.endsWith(close)) continue;
+        const inner = cleaned.slice(open.length, -close.length);
+        if (cleaned.length >= open.length + close.length && !inner.includes(close)) {
+          cleaned = inner;
+        }
       }
       return cleaned;
     }
@@ -961,7 +973,7 @@
       const suffix = originalText.slice(end);
       const cleaned = sanitizeReplacementText(candidateReplacement, originalText.slice(start, end));
 
-      if (!cleaned) {
+      if (!cleaned.trim()) {
         return { ok: false, reason: "清洗后替换内容为空，已保留原内容。" };
       }
 
@@ -1213,13 +1225,17 @@
       });
     }
 
-    async function handleInlineRewrite(actionTag) {
+    async function handleInlineRewrite(selectedTag = "") {
       const ver = currentVer();
       if (!ver || !state.selection || state.isStreaming) return;
       clearGuard();
 
-      const customNote = el.customInlineInput.value.trim();
-      const instruction = customNote ? `${actionTag}（${customNote}）` : actionTag;
+      const input = el.customInlineInput.value;
+      const customNote = input.trim() ? input : "";
+      const actionTag = selectedTag || customNote.trim() || "更自然口语";
+      const instruction = selectedTag && customNote && selectedTag !== customNote.trim()
+        ? `${selectedTag}（${customNote}）`
+        : customNote || actionTag;
       const { start, end, text: targetText } = state.selection;
       const fullBefore = ver.text;
       const targetVerIdx = state.currentVerIdx;
@@ -1285,10 +1301,7 @@
       });
     }
 
-    el.runInlineBtn.onclick = () => {
-      const val = el.customInlineInput.value.trim();
-      handleInlineRewrite(val || "更自然口语");
-    };
+    el.runInlineBtn.onclick = () => handleInlineRewrite();
 
     el.keepEditBtn.onclick = () => {
       settlePendingEditOnCurrentVer("keep");
