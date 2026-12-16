@@ -1,0 +1,47 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Private experiment artifacts
+**/private/
+**/blind-mapping.json
+**/blind-reviewed.csv
+**/blind-evaluation*.csv
+**/*filled*.xlsx
+**/*reviewer*.xlsx
+**/*reviewed*.xlsx
+**/*results-v1.jsonl
+**/*api-errors*.jsonl
+**/*execution-log*.json
+**/*results-manifest*.json
+**/*checkpoints*/
+**/*.pending
+**/*.start.json
+**/*.done.json
+
+# Raw model outputs and local datasets
+**/task03b-results/
+**/eval/datasets/
+**/eval/annotations/
+**/holdout-30-v1.jsonl
+**/holdout-30-v1-annotations.jsonl
+**/task06d6-results-v1.jsonl
+**/task06d6-api-errors-v1.jsonl
+
+# Local editor / OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Experimental result folders and line-delimited raw records
+**/results/
+**/*.jsonl
+**/*.ndjson
+**/*review*.csv
+**/*evaluation*.csv

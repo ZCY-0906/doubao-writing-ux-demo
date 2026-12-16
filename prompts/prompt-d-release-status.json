@@ -1,0 +1,12 @@
+{
+  "prompt_version": "06D-D-1",
+  "system_prompt_sha256": "e7011e03353272ca0bf4b12177af3d511ca0ccc94aee8e139a3e022186475cb8",
+  "offline_integration": "passed",
+  "offline_fixed_fixtures": 79,
+  "historical_output_replay": 50,
+  "focus_simulations": 8,
+  "bd_execution_status": "local_executor_reported_completed_60; error_file_empty",
+  "raw_result_audit": "pending",
+  "human_blind_evaluation": "pending",
+  "comparative_winner_claim": false
+}

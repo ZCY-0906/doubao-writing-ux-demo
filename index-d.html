@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[06D-D-1 候选] 豆包日常写作原型 v4.2（P0/P1 修复版 · Kimi 流式 + 前后文校验）</title>
+  <style>
+    :root {
+      --bg-outer: #0f172a;
+      --phone-bg: #f8fafc;
+      --card-bg: #ffffff;
+      --ink: #0f172a;
+      --ink-sub: #475569;
+      --ink-muted: #94a3b8;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --ok: #16a34a;
+      --ok-soft: #f0fdf4;
+      --lock-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at top, #1e293b, var(--bg-outer));
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      padding: 12px;
+    }
+
+    .phone-stage {
+      width: min(410px, 100vw - 16px);
+      aspect-ratio: 9 / 16;
+      max-height: 96vh;
+      background: var(--phone-bg);
+      border-radius: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      border: 6px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .top-bar {
+      background: #ffffff;
+      padding: 10px 14px 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .app-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    .mode-pill {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .mode-pill.live {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink-sub);
+      font-size: 11px;
+      padding: 4px 7px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .icon-btn.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .scenario-bar {
+      background: #ffffff;
+      padding: 6px 12px 8px;
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .scen-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--ink-sub);
+      font-size: 11.5px;
+      padding: 5px 4px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .scen-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+    }
+
+    .user-bubble {
+      align-self: flex-end;
+      max-width: 85%;
+      background: var(--primary);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 14px 14px 4px 14px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .ai-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      position: relative;
+    }
+
+    .ver-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 11px;
+      color: var(--ink-sub);
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ver-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .ver-switcher button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ink);
+      padding: 0 2px;
+    }
+
+    .ver-switcher button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .undo-group {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .link-mini {
+      border: none;
+      background: none;
+      color: var(--primary);
+      font-size: 11px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .content-box {
+      font-size: 13.5px;
+      line-height: 1.75;
+      color: var(--ink);
+      padding: 8px;
+      border-radius: 10px;
+      background: #fafbfc;
+      border: 1px dashed #cbd5e1;
+      user-select: text;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .content-box.locking-active .locked-seg {
+      background: var(--lock-bg);
+      color: var(--ink-muted);
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+
+    .target-seg {
+      background: #dbeafe;
+      color: #1e3a8a;
+      border-bottom: 2px solid var(--primary);
+      border-radius: 4px;
+      padding: 1px 2px;
+      font-weight: 600;
+    }
+
+    .word-chip-mode .word-token {
+      display: inline-block;
+      padding: 0 2px;
+      margin: 1px 1px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .word-chip-mode .word-token:hover {
+      background: #e0e7ff;
+    }
+
+    .inline-popover {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inline-popover.show { display: flex; }
+
+    .pop-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #93c5fd;
+    }
+
+    .pop-close {
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .pop-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .pop-chip {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pop-chip:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .pop-input-row {
+      display: flex;
+      gap: 5px;
+    }
+
+    .pop-input-row textarea {
+      font-family: inherit;
+      resize: none;
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #fff;
+      font-size: 11.5px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    .pop-input-row button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .confirm-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      font-size: 11.5px;
+    }
+
+    .confirm-bar.show { display: flex; }
+
+    .btn-keep {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid #86efac;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-revert {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #fca5a5;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .guard-banner {
+      display: none;
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+
+    .guard-banner.warn {
+      display: block;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+    }
+
+    .guard-banner.err {
+      display: block;
+      background: var(--danger-soft);
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+    }
+
+    .card-footer {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--ink-muted);
+      gap: 6px;
+    }
+
+    .copy-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink-sub);
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .bottom-dock {
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      padding: 8px 12px 10px;
+      flex-shrink: 0;
+    }
+
+    .style-tags {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      overflow-x: auto;
+    }
+
+    .style-tag {
+      flex: 1;
+      white-space: nowrap;
+      border: 1px solid #bfdbfe;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .style-tag:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .input-row input {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .send-btn {
+      background: var(--ink);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .config-drawer {
+      display: none;
+      position: absolute;
+      inset: 44px 10px auto 10px;
+      z-index: 20;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22);
+      font-size: 11.5px;
+    }
+
+    .config-drawer.open { display: block; }
+
+    .config-field {
+      margin-bottom: 8px;
+    }
+
+    .config-field label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 3px;
+      color: var(--ink-sub);
+    }
+
+    .config-field input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+
+    .config-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-stage">
+    <div class="top-bar">
+      <div class="app-title">
+        <span>豆包写作微调 · D 候选</span>
+        <span class="mode-pill" id="engineBadge">本地流式模拟</span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="wordModeBtn" title="点词微调模式">点词</button>
+        <button class="icon-btn" id="tamperSimBtn" title="模拟模型越界篡改非选区">测越界</button>
+        <button class="icon-btn" id="cfgBtn">Kimi API</button>
+      </div>
+    </div>
+
+    <div class="config-drawer" id="configDrawer">
+      <div class="config-field">
+        <label>Kimi 接口地址（国内站 .cn / 海外站 .ai）</label>
+        <input id="apiBaseInput" type="text" value="https://api.moonshot.cn/v1/chat/completions" />
+      </div>
+      <div class="config-field">
+        <label>Kimi 模型名称（按你账号可用模型填写）</label>
+        <input id="apiModelInput" type="text" value="kimi-k3.1-pro" />
+      </div>
+      <div class="config-field">
+        <label>Kimi API Key（仅本地测试使用；留空自动走本地流式模拟）</label>
+        <input id="apiKeyInput" type="password" placeholder="sk-..." />
+      </div>
+      <div class="config-actions">
+        <span style="color: var(--ink-muted); font-size: 10.5px;">Key 仅保存在当前页面内存，不写入代码</span>
+        <button class="send-btn" id="saveCfgBtn" style="padding: 5px 12px;">保存连接</button>
+      </div>
+    </div>
+
+    <div class="scenario-bar">
+      <button class="scen-btn active" data-scen="social">社交朋友圈</button>
+      <button class="scen-btn" data-scen="work">职场催进度</button>
+      <button class="scen-btn" data-scen="summary">通知浓缩</button>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="user-bubble" id="userPromptBubble"></div>
+
+      <div class="ai-card">
+        <div class="ver-row">
+          <div class="ver-switcher">
+            <button id="prevVerBtn">&lt;</button>
+            <span id="verIndicator">版本 1/1</span>
+            <button id="nextVerBtn">&gt;</button>
+          </div>
+          <div class="undo-group" id="undoGroup" style="display: none;">
+            <span id="undoCountText">已微调 0 步</span>
+            <button class="link-mini" id="undoStepBtn">撤销上一步</button>
+            <button class="link-mini" id="resetDraftBtn">恢复初稿</button>
+          </div>
+        </div>
+
+        <div class="inline-popover" id="inlinePopover">
+          <div class="pop-meta">
+            <span id="selMetaLabel">已选片段</span>
+            <button class="pop-close" id="closePopBtn">✕</button>
+          </div>
+          <div class="pop-tags" id="popActionTags"></div>
+          <div class="pop-input-row">
+            <textarea id="customInlineInput" rows="1" placeholder="局部要求（其余锁定不变，如：换成语/换表情）"></textarea>
+            <button id="runInlineBtn">改写</button>
+          </div>
+        </div>
+
+        <div class="content-box" id="contentBox"></div>
+
+        <div class="confirm-bar" id="confirmBar">
+          <span id="confirmSummary">已替换局部内容，其余文字未改动</span>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn-keep" id="keepEditBtn">✓ 保留</button>
+            <button class="btn-revert" id="revertEditBtn">✕ 还原</button>
+          </div>
+        </div>
+
+        <div class="guard-banner" id="guardBanner"></div>
+
+        <div class="card-footer">
+          <span id="statusHint">拖选或点选正文任意词/句/表情即可局部微调</span>
+          <button class="copy-btn" id="copyFullBtn">复制全文</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="style-tags" id="styleTagsBar"></div>
+      <div class="input-row">
+        <input id="mainInput" type="text" placeholder="输入一句话起草，或直接点上方风格标签..." />
+        <button class="send-btn" id="sendMainBtn">生成</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      social: {
+        prompt: "帮我写一段发朋友圈的周末加班吐槽，不要太负能量，提到改了一下午方案还没定稿，最后希望下周顺顺利利。",
+        draft: "周末工位限时返场，一下午跟方案极限拉扯，改到快定稿又多了一轮修改。先放过方案，收工喘口气，愿下周顺顺利利、一稿过～ 🙏",
+        tags: ["更自然口语", "加点幽默梗", "精简一半"],
+        inlineActions: ["换个词/成语", "更自然口语", "缩短一点", "换个表情"]
+      },
+      work: {
+        prompt: "帮我给同事发条消息，委婉催一下今天下午要交的方案进度，别显得太硬。",
+        draft: "嗨，午后这边同步一下今天方案的进展～ 方便的话麻烦看下目前到哪一步了，有卡点我们可以一起顺一下，辛苦啦！",
+        tags: ["更委婉得体", "更直接清晰", "收一点客套"],
+        inlineActions: ["调轻语气", "更简短", "换个称呼", "更自然"]
+      },
+      summary: {
+        prompt: "把下面这段通知浓缩成简短要点：下周三下午两点产品评审会在3号会议室，需提前发PRD，超时15分钟自动顺延。",
+        draft: "下周三 14:00 在 3 号会议室进行产品评审，请提前同步 PRD；若超时 15 分钟将自动顺延。",
+        tags: ["提炼核心点", "精简一半", "更通顺"],
+        inlineActions: ["压得更短", "核对数字/时间", "换个句式", "更清晰"]
+      }
+    };
+
+    const state = {
+      scenarioKey: "social",
+      versions: [],
+      currentVerIdx: 0,
+      wordChipMode: false,
+      forceTamperTest: false,
+      selection: null,
+      isStreaming: false,
+      requestSeq: 0,
+      activeAbortController: null,
+      apiConfig: {
+        baseUrl: "https://api.moonshot.cn/v1/chat/completions",
+        model: "kimi-k3.1-pro",
+        apiKey: ""
+      }
+    };
+
+    const el = {
+      chatArea: document.getElementById("chatArea"),
+      userPromptBubble: document.getElementById("userPromptBubble"),
+      contentBox: document.getElementById("contentBox"),
+      styleTagsBar: document.getElementById("styleTagsBar"),
+      verIndicator: document.getElementById("verIndicator"),
+      prevVerBtn: document.getElementById("prevVerBtn"),
+      nextVerBtn: document.getElementById("nextVerBtn"),
+      undoGroup: document.getElementById("undoGroup"),
+      undoCountText: document.getElementById("undoCountText"),
+      undoStepBtn: document.getElementById("undoStepBtn"),
+      resetDraftBtn: document.getElementById("resetDraftBtn"),
+      inlinePopover: document.getElementById("inlinePopover"),
+      selMetaLabel: document.getElementById("selMetaLabel"),
+      popActionTags: document.getElementById("popActionTags"),
+      closePopBtn: document.getElementById("closePopBtn"),
+      customInlineInput: document.getElementById("customInlineInput"),
+      runInlineBtn: document.getElementById("runInlineBtn"),
+      confirmBar: document.getElementById("confirmBar"),
+      confirmSummary: document.getElementById("confirmSummary"),
+      keepEditBtn: document.getElementById("keepEditBtn"),
+      revertEditBtn: document.getElementById("revertEditBtn"),
+      guardBanner: document.getElementById("guardBanner"),
+      statusHint: document.getElementById("statusHint"),
+      copyFullBtn: document.getElementById("copyFullBtn"),
+      mainInput: document.getElementById("mainInput"),
+      sendMainBtn: document.getElementById("sendMainBtn"),
+      wordModeBtn: document.getElementById("wordModeBtn"),
+      tamperSimBtn: document.getElementById("tamperSimBtn"),
+      cfgBtn: document.getElementById("cfgBtn"),
+      configDrawer: document.getElementById("configDrawer"),
+      apiBaseInput: document.getElementById("apiBaseInput"),
+      apiModelInput: document.getElementById("apiModelInput"),
+      apiKeyInput: document.getElementById("apiKeyInput"),
+      saveCfgBtn: document.getElementById("saveCfgBtn"),
+      engineBadge: document.getElementById("engineBadge")
+    };
+
+    function currentVer() {
+      return state.versions[state.currentVerIdx];
+    }
+
+    function cancelActiveStream(reasonText = "已取消进行中的请求") {
+      state.requestSeq += 1;
+      if (state.activeAbortController) {
+        try {
+          state.activeAbortController.abort();
+        } catch (_) {}
+        state.activeAbortController = null;
+      }
+      if (state.isStreaming) {
+        state.isStreaming = false;
+        el.statusHint.textContent = reasonText;
+      }
+    }
+
+    function showGuard(type, msg) {
+      el.guardBanner.className = "guard-banner " + type;
+      el.guardBanner.textContent = msg;
+    }
+
+    function clearGuard() {
+      el.guardBanner.className = "guard-banner";
+      el.guardBanner.textContent = "";
+    }
+
+    function settlePendingEditOnCurrentVer(action = "keep") {
+      const ver = currentVer();
+      if (!ver || !ver.pendingEdit) return;
+      if (action === "revert") {
+        ver.text = ver.pendingEdit.prevFullText;
+        ver.undoStack.pop();
+      }
+      ver.pendingEdit = null;
+      el.confirmBar.classList.remove("show");
+    }
+
+    function initScenario(key, customPromptText = null) {
+      cancelActiveStream("已切换场景，取消旧流式请求");
+      state.scenarioKey = key;
+      const sc = SCENARIOS[key];
+      const promptToShow = customPromptText || sc.prompt;
+      const draftToShow = customPromptText
+        ? `围绕“${customPromptText.slice(0, 22)}”整理了一版初稿：先说清楚核心想法，再补一句轻松收尾，方便直接发出去。`
+        : sc.draft;
+
+      el.userPromptBubble.textContent = promptToShow;
+      state.versions = [{
+        text: draftToShow,
+        styleLabel: "初始草稿",
+        undoStack: [],
+        initialDraft: draftToShow,
+        pendingEdit: null
+      }];
+      state.currentVerIdx = 0;
+      state.selection = null;
+      el.inlinePopover.classList.remove("show");
+      el.confirmBar.classList.remove("show");
+      clearGuard();
+
+      document.querySelectorAll(".scen-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.scen === key && !customPromptText);
+      });
+      renderAll();
+    }
+
+    function renderStyleTags() {
+      const sc = SCENARIOS[state.scenarioKey];
+      el.styleTagsBar.innerHTML = "";
+      sc.tags.forEach(tag => {
+        const b = document.createElement("button");
+        b.className = "style-tag";
+        b.textContent = tag;
+        b.onclick = () => handleGlobalStyleRewrite(tag);
+        el.styleTagsBar.appendChild(b);
+      });
+
+      el.popActionTags.innerHTML = "";
+      sc.inlineActions.forEach(act => {
+        const b = document.createElement("button");
+        b.className = "pop-chip";
+        b.textContent = act;
+        b.onclick = () => handleInlineRewrite(act);
+        el.popActionTags.appendChild(b);
+      });
+    }
+
+    function getSelectionOffsetsInContainer(container, fullText) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+      const range = sel.getRangeAt(0);
+      if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) {
+        return null;
+      }
+
+      const preStartRange = document.createRange();
+      preStartRange.selectNodeContents(container);
+      preStartRange.setEnd(range.startContainer, range.startOffset);
+      const start = preStartRange.toString().length;
+
+      const preEndRange = document.createRange();
+      preEndRange.selectNodeContents(container);
+      preEndRange.setEnd(range.endContainer, range.endOffset);
+      const end = preEndRange.toString().length;
+
+      if (end <= start || start < 0 || end > fullText.length) return null;
+      const selectedText = fullText.slice(start, end);
+      return { start, end, text: selectedText };
+    }
+
+    function renderContent() {
+      const ver = currentVer();
+      if (!ver) return;
+      const full = ver.text;
+
+      el.verIndicator.textContent = `版本 ${state.currentVerIdx + 1}/${state.versions.length}`;
+      el.prevVerBtn.disabled = state.currentVerIdx === 0;
+      el.nextVerBtn.disabled = state.currentVerIdx === state.versions.length - 1;
+
+      const steps = ver.undoStack.length;
+      el.undoGroup.style.display = steps > 0 ? "inline-flex" : "none";
+      el.undoCountText.textContent = `已微调 ${steps} 步`;
+
+      el.contentBox.classList.toggle("word-chip-mode", state.wordChipMode);
+      el.contentBox.classList.remove("locking-active");
+
+      if (ver.pendingEdit) {
+        const { start, oldText, newText } = ver.pendingEdit;
+        const actualEnd = Math.min(full.length, start + newText.length);
+        const prefix = full.slice(0, start);
+        const suffix = full.slice(actualEnd);
+        el.contentBox.classList.add("locking-active");
+        el.contentBox.innerHTML =
+          `<span class="locked-seg">${escapeHtml(prefix)}</span>` +
+          `<span class="target-seg">${escapeHtml(newText)}</span>` +
+          `<span class="locked-seg">${escapeHtml(suffix)}</span>`;
+        el.confirmSummary.textContent = `已替换“${oldText.slice(0, 10)}”→“${newText.slice(0, 12)}”`;
+        el.confirmBar.classList.add("show");
+        return;
+      } else {
+        el.confirmBar.classList.remove("show");
+      }
+
+      if (state.selection && el.inlinePopover.classList.contains("show")) {
+        const { start, end } = state.selection;
+        const prefix = full.slice(0, start);
+        const target = full.slice(start, end);
+        const suffix = full.slice(end);
+        el.contentBox.classList.add("locking-active");
+        el.contentBox.innerHTML =
+          `<span class="locked-seg">${escapeHtml(prefix)}</span>` +
+          `<span class="target-seg">${escapeHtml(target)}</span>` +
+          `<span class="locked-seg">${escapeHtml(suffix)}</span>`;
+        return;
+      }
+
+      if (state.wordChipMode) {
+        const tokens = splitIntoTokens(full);
+        let cursor = 0;
+        el.contentBox.innerHTML = tokens.map(tok => {
+          const s = full.indexOf(tok, cursor);
+          const e = s + tok.length;
+          cursor = e;
+          if (!tok.trim()) return escapeHtml(tok);
+          return `<span class="word-token" data-start="${s}" data-end="${e}">${escapeHtml(tok)}</span>`;
+        }).join("");
+
+        el.contentBox.querySelectorAll(".word-token").forEach(span => {
+          span.onclick = (ev) => {
+            ev.stopPropagation();
+            const s = Number(span.dataset.start);
+            const e = Number(span.dataset.end);
+            triggerSelection(s, e, full.slice(s, e));
+          };
+        });
+      } else {
+        el.contentBox.textContent = full;
+      }
+    }
+
+    function splitIntoTokens(text) {
+      const regex = /(\s+|\p{Extended_Pictographic}|[a-zA-Z0-9]+|极限拉扯|一稿过|顺顺利利|方案|定稿|进度|评审|会议|通知|要点|周末|加班|改稿|委婉|清晰|口语|幽默|精简|[^\s\p{Extended_Pictographic}])/gu;
+      const matches = text.match(regex);
+      return matches ? matches : [text];
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\r/g, "&#13;");
+    }
+
+    function classifyGranularity(selText, totalLen) {
+      const cpLen = [...selText].length;
+      if (cpLen <= 1 && !/\p{Extended_Pictographic}/u.test(selText)) {
+        return { kind: "single_char", label: `已选“${selText}”（单字/符号）` };
+      }
+      if (/\p{Extended_Pictographic}/u.test(selText) && cpLen <= 2) {
+        return { kind: "emoji", label: `已选“${selText}”（表情）` };
+      }
+      if (totalLen > 0 && cpLen / totalLen > 0.85) {
+        return { kind: "too_large", label: `已选 ${cpLen} 字（接近全文）` };
+      }
+      if (cpLen <= 5) {
+        return { kind: "phrase", label: `已选“${selText}”（词/短语）` };
+      }
+      return { kind: "clause", label: `已选“${selText}”（句/片段）` };
+    }
+
+    function triggerSelection(start, end, selectedText) {
+      const ver = currentVer();
+      if (!ver || !selectedText) return;
+      clearGuard();
+
+      const meta = classifyGranularity(selectedText, [...ver.text].length);
+      if (meta.kind === "too_large") {
+        el.inlinePopover.classList.remove("show");
+        state.selection = null;
+        renderContent();
+        showGuard("warn", "当前选中内容超过全文 85%，建议直接点底部“一键风格标签”做整段风格切换。");
+        return;
+      }
+
+      if (meta.kind === "single_char") {
+        showGuard("warn", "仅选中 1 个字或标点，建议扩大到词组或半句，衔接会更自然（仍可继续微调）。");
+      }
+
+      state.selection = { start, end, text: selectedText };
+      el.selMetaLabel.textContent = `${meta.label} · 其余文字锁定不变`;
+      el.customInlineInput.value = "";
+      el.inlinePopover.classList.add("show");
+      renderContent();
+    }
+
+    el.contentBox.addEventListener("mouseup", () => {
+      const ver = currentVer();
+      if (!ver || state.wordChipMode || ver.pendingEdit || state.isStreaming) return;
+      const info = getSelectionOffsetsInContainer(el.contentBox, ver.text);
+      if (!info || !info.text) return;
+      window.getSelection()?.removeAllRanges();
+      triggerSelection(info.start, info.end, info.text);
+    });
+
+    el.closePopBtn.onclick = () => {
+      el.inlinePopover.classList.remove("show");
+      state.selection = null;
+      clearGuard();
+      renderContent();
+    };
+
+    function sanitizeReplacementText(raw, originalTarget) {
+      // Strip paired delimiters only. Never trim the payload or infer missing spaces.
+      let cleaned = String(raw ?? "");
+      const fence = /^```[a-zA-Z0-9_-]*[ \t]*(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)```$/;
+      const block = cleaned.match(fence);
+      if (block && !block[1].includes("```")) cleaned = block[1];
+
+      const pairs = [["`", "`"], ["**", "**"], ["“", "”"], ["‘", "’"], ['"', '"'], ["'", "'"]];
+      for (const [open, close] of pairs) {
+        if (!cleaned.startsWith(open) || !cleaned.endsWith(close)) continue;
+        if (originalTarget.startsWith(open) && originalTarget.endsWith(close)) continue;
+        const inner = cleaned.slice(open.length, -close.length);
+        if (cleaned.length >= open.length + close.length && !inner.includes(close)) {
+          cleaned = inner;
+        }
+      }
+      return cleaned;
+    }
+
+    // Only explicit, unambiguous boundary requests override the default.
+    function protectBoundaries(target, candidate, note) {
+      // A whitespace-only span has no distinct left and right boundaries.
+      if (/^\s+$/u.test(target)) {
+        const removeAll = /^(?:请|帮我)?(?:删除|去掉|移除|清除|去除)(?:(?:所选|选中|选区内|选区|选中片段)(?:的)?(?:全部|所有)?|全部|所有)(?:的)?空白(?:字符)?[。！!]?$/u;
+        return removeAll.test(note.trim()) ? "" : target;
+      }
+      const split = value => {
+        const left = value.match(/^\s*/u)[0];
+        const right = value.match(/\s*$/u)[0];
+        return { left, right, core: value.slice(left.length, value.length - right.length) };
+      };
+      const orig = split(target);
+      const next = split(candidate);
+      let {left, right} = orig;
+      const command = note.trim().match(/^(?:请|帮我)?(?:把|将)?(?:选区|选中片段|文本)?(?:的)?(删除|去除|去掉|移除|清除|调整|改变|修改|添加|增加|补上|改为)(?:选区|选中片段|文本)?(?:的)?(首尾|两侧|左右|前后|左侧|右侧|开头|结尾|前置|尾随|末尾|边界)(?:的)?(?:所有|全部|多余的|各|一个|两个)*(空白字符|空白|空格|换行符?|制表符|Tab|缩进)[。！!]?$/iu);
+      if (command) {
+        const [,action,side,kind] = command;
+        const change = (prior, supplied) => {
+          if (!/^(删除|去除|去掉|移除|清除)$/.test(action) || /多余|一个|两个/.test(command[0])) return supplied;
+          if (/^空白/.test(kind)) return "";
+          if (kind === "空格") return prior.replace(/[ \u3000]/g, "");
+          if (/^换行/.test(kind)) return prior.replace(/[\r\n]/g, "");
+          if (kind === "缩进") return prior.replace(/[ \u3000\t]/g, "");
+          return prior.replace(/\t/g, "");
+        };
+        if (!/^(右侧|结尾|尾随|末尾)$/.test(side)) left = change(left, next.left);
+        if (!/^(左侧|开头|前置)$/.test(side)) right = change(right, next.right);
+      }
+      return left + next.core + right;
+    }
+
+    function verifyContextLock(originalText, start, end, candidateReplacement, note = "") {
+      const target = originalText.slice(start, end);
+      const whitespaceOnly = /^\s+$/u.test(target);
+      if (typeof candidateReplacement !== "string" || (!whitespaceOnly && !candidateReplacement.trim())) {
+        return { ok: false, reason: "模型返回为空，已保留原内容。" };
+      }
+
+      const prefix = originalText.slice(0, start);
+      const suffix = originalText.slice(end);
+      const payload = whitespaceOnly || candidateReplacement === target ? target : sanitizeReplacementText(candidateReplacement, target);
+      const cleaned = whitespaceOnly || (payload !== target && payload.trim()) ? protectBoundaries(target, payload, note) : payload;
+
+      if (!whitespaceOnly && !cleaned.trim()) {
+        return { ok: false, reason: "清洗后替换内容为空，已保留原内容。" };
+      }
+
+      if (cleaned === target) {
+        return { ok: false, noop: true, reason: "AI未修改所选内容。可能是当前文本无需修改，或要求之间存在冲突；请调整要求后重试。" };
+      }
+
+      if (state.forceTamperTest) {
+        state.forceTamperTest = false;
+        el.tamperSimBtn.classList.remove("active");
+        return {
+          ok: false,
+          reason: "校验拦截：检测到模型试图改动非选区前后文（越界篡改），已自动拦截并保住原锁定正文。"
+        };
+      }
+
+      if (prefix.length >= 4 && cleaned.includes(prefix.slice(-Math.min(prefix.length, 8)))) {
+        return {
+          ok: false,
+          reason: "校验拦截：候选结果夹带了选区前文内容，已拦截以防叠句与越界。"
+        };
+      }
+      if (suffix.length >= 4 && cleaned.includes(suffix.slice(0, Math.min(suffix.length, 8)))) {
+        return {
+          ok: false,
+          reason: "校验拦截：候选结果夹带了选区后文内容，已拦截以防叠句与越界。"
+        };
+      }
+
+      const assembled = prefix + cleaned + suffix;
+      if (!assembled.startsWith(prefix) || !assembled.endsWith(suffix)) {
+        return {
+          ok: false,
+          reason: "校验拦截：非选区前后文发生偏差，已回退至锁定原稿。"
+        };
+      }
+
+      for (let i = 0; i < prefix.length; i++) {
+        if (assembled[i] !== prefix[i]) {
+          return { ok: false, reason: "校验拦截：锁定前文字符发生变化，已回退。" };
+        }
+      }
+      const suffixStart = assembled.length - suffix.length;
+      for (let j = 0; j < suffix.length; j++) {
+        if (assembled[suffixStart + j] !== suffix[j]) {
+          return { ok: false, reason: "校验拦截：锁定后文字符发生变化，已回退。" };
+        }
+      }
+
+      return { ok: true, text: cleaned, assembled };
+    }
+
+    async function streamRewrite({ systemPrompt, userPrompt, fallbackChunks, onChunk, onDone, onError }) {
+      if (state.isStreaming) {
+        showGuard("warn", "当前正在流式输出中，请稍候或切换场景取消后再操作。");
+        return;
+      }
+
+      state.requestSeq += 1;
+      const mySeq = state.requestSeq;
+      const controller = new AbortController();
+      state.activeAbortController = controller;
+      state.isStreaming = true;
+
+      const { baseUrl, model, apiKey } = state.apiConfig;
+      el.statusHint.textContent = apiKey ? `正在流式调用 ${model}...` : "正在本地流式模拟...";
+
+      const isStale = () => mySeq !== state.requestSeq || controller.signal.aborted;
+
+      try {
+        if (!apiKey) {
+          let acc = "";
+          for (const chunk of fallbackChunks) {
+            if (isStale()) return;
+            await sleepWithSignal(150, controller.signal);
+            if (isStale()) return;
+            acc += chunk;
+            onChunk(chunk, acc);
+          }
+          if (isStale()) return;
+          el.statusHint.textContent = "流式生成完成（本地模拟）";
+          onDone(acc);
+          return;
+        }
+
+        const res = await fetch(baseUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model,
+            stream: true,
+            temperature: 1,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt }
+            ]
+          })
+        });
+
+        if (isStale()) return;
+
+        if (!res.ok || !res.body) {
+          const errText = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status}${errText ? " · " + errText.slice(0, 80) : ""}`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let acc = "";
+        let buffer = "";
+
+        while (true) {
+          if (isStale()) {
+            try { await reader.cancel(); } catch (_) {}
+            return;
+          }
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (isStale()) return;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith("data:")) continue;
+            const dataStr = trimmed.slice(5).trim();
+            if (dataStr === "[DONE]") continue;
+            try {
+              const json = JSON.parse(dataStr);
+              const delta = json.choices?.[0]?.delta?.content || "";
+              if (delta) {
+                acc += delta;
+                onChunk(delta, acc);
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (buffer.trim().startsWith("data:")) {
+          const tailStr = buffer.trim().slice(5).trim();
+          if (tailStr && tailStr !== "[DONE]") {
+            try {
+              const json = JSON.parse(tailStr);
+              const delta = json.choices?.[0]?.delta?.content || "";
+              if (delta) {
+                acc += delta;
+                onChunk(delta, acc);
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (isStale()) return;
+        el.statusHint.textContent = `流式输出完成（${model}）`;
+        onDone(acc);
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        if (isStale()) return;
+        el.statusHint.textContent = "接口调用异常，已保护当前正文";
+        onError(err.message || "网络或接口异常");
+      } finally {
+        if (state.activeAbortController === controller) {
+          state.activeAbortController = null;
+        }
+        if (mySeq === state.requestSeq) {
+          state.isStreaming = false;
+        }
+      }
+    }
+
+    function sleepWithSignal(ms, signal) {
+      return new Promise((resolve, reject) => {
+        if (signal.aborted) {
+          reject(new DOMException("Aborted", "AbortError"));
+          return;
+        }
+        const t = setTimeout(() => {
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        }, ms);
+        function onAbort() {
+          clearTimeout(t);
+          reject(new DOMException("Aborted", "AbortError"));
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
+    }
+
+    async function handleGlobalStyleRewrite(styleTag) {
+      const ver = currentVer();
+      if (!ver || state.isStreaming) return;
+      settlePendingEditOnCurrentVer("keep");
+      clearGuard();
+      el.inlinePopover.classList.remove("show");
+      state.selection = null;
+
+      const sourceText = ver.text;
+      const newVerIndex = state.versions.length;
+      state.versions.push({
+        text: "",
+        styleLabel: styleTag,
+        undoStack: [],
+        initialDraft: "",
+        pendingEdit: null
+      });
+      state.currentVerIdx = newVerIndex;
+      renderAll();
+
+      const mockByTag = {
+        "更自然口语": ["周末工位限时返场，", "一下午跟方案死磕到底，", "眼看快定稿又多了一轮改。先放过方案，", "喘口气，愿下周顺顺利利、一稿过～"],
+        "加点幽默梗": ["周末工位限定皮肤体验卡已上线，", "一下午和方案上演极限拉扯，", "改到快定稿又触发隐藏加时赛。先放过方案，", "下周求稳求顺，一稿过安排上！"],
+        "精简一半": ["周末加班改方案，", "一下午仍未定稿。", "先歇口气，愿下周顺顺利利。"],
+        "更委婉得体": ["嗨，午后这边想顺便了解下今天方案的进展～ ", "看目前推进到哪一步了，如果有需要一起对齐的地方随时说，辛苦啦！"],
+        "更直接清晰": ["同步下今天方案进度：目前到哪一步了？", "下午要定稿，有卡点请尽快同步，谢谢！"],
+        "收一点客套": ["午后看下今天方案进展，", "目前到哪一步了，有需要配合的随时说。"],
+        "提炼核心点": ["• 时间地点：下周三 14:00，3 号会议室\n", "• 会前要求：提前发 PRD\n", "• 顺延规则：超时 15 分钟自动顺延"],
+        "更通顺": ["下周三下午两点在 3 号会议室开产品评审会，请提前发送 PRD；超时 15 分钟将自动顺延。"]
+      };
+
+      const chunks = mockByTag[styleTag] || ["已按“", styleTag, "”调整表达：", sourceText];
+
+      await streamRewrite({
+        systemPrompt: "你是移动端日常写作助手。请严格按指定风格改写用户提供的文本，保留核心事实，只输出改写后的正文。",
+        userPrompt: `风格要求：${styleTag}\n原文：${sourceText}`,
+        fallbackChunks: chunks,
+        onChunk: (_delta, acc) => {
+          if (!state.versions[newVerIndex]) return;
+          state.versions[newVerIndex].text = acc;
+          renderContent();
+        },
+        onDone: (finalText) => {
+          if (!state.versions[newVerIndex]) return;
+          const clean = finalText.trim() || sourceText;
+          state.versions[newVerIndex].text = clean;
+          state.versions[newVerIndex].initialDraft = clean;
+          renderAll();
+        },
+        onError: (msg) => {
+          if (!state.versions[newVerIndex]) return;
+          state.versions[newVerIndex].text = sourceText;
+          state.versions[newVerIndex].initialDraft = sourceText;
+          renderAll();
+          showGuard("err", `风格改写接口异常（${msg}），已保留原内容不丢失。`);
+        }
+      });
+    }
+
+    async function handleInlineRewrite(selectedTag = "") {
+      const ver = currentVer();
+      if (!ver || !state.selection || state.isStreaming) return;
+      clearGuard();
+
+      const input = el.customInlineInput.value;
+      const customNote = input.trim() ? input : "";
+      const actionTag = selectedTag || customNote.trim() || "更自然口语";
+      const instruction = selectedTag && customNote && selectedTag !== customNote.trim()
+        ? `${selectedTag}（${customNote}）`
+        : customNote || actionTag;
+      const { start, end, text: targetText } = state.selection;
+      const fullBefore = ver.text;
+      const targetVerIdx = state.currentVerIdx;
+
+      el.inlinePopover.classList.remove("show");
+
+      const fallbackMap = {
+        "换个词/成语": ["反复推敲"],
+        "更自然口语": ["跟方案死磕了一下午"],
+        "缩短一点": ["改方案未定稿"],
+        "换个表情": ["✌️"],
+        "调轻语气": ["想顺便同步下"],
+        "更简短": ["进度到哪了？"],
+        "换个称呼": ["同学"],
+        "压得更短": ["下周三 14:00 评审，提前发 PRD"],
+        "核对数字/时间": ["下周三 14:00 · 3 号室 · 超时 15 分顺延"],
+        "换个句式": ["产品评审定于下周三 14:00（3 号室），请提前发 PRD，超时 15 分钟顺延"]
+      };
+
+      const hasPreset = Object.prototype.hasOwnProperty.call(fallbackMap, actionTag);
+      const chunks = hasPreset
+        ? fallbackMap[actionTag]
+        : (customNote ? [customNote] : [targetText]);
+
+      await streamRewrite({
+        systemPrompt: "你是一个局部文本替换助手。你的任务是根据用户要求改写选中的文本片段。\n\n### 1. 输出协议\n只输出可直接替换选中片段的新文本。不要输出整段上下文、标题、解释、引号、代码块、状态说明或多个候选。\n如果无法在不改变关键事实或违反明确限制的前提下完成改写，原样返回选中片段。\n\n### 2. 改写范围\n只改写“选中片段”。整段上下文仅用于理解指代、语气、事实、条件和逻辑，不是可改写范围。\n不得把选区之外的句子复制进替换文本；不得改动、补写或概括选区之外的内容。\n\n### 3. 事实与语义保护\n改写时保留原文的核心含义、立场和信息关系，特别是：\n- 人物、主体、责任人及其职责；\n- 日期、时间、地点、数字、数量、单位和对象；\n- 否定、条件、例外、因果、先后顺序、比较关系；\n- 权限、限制、资格、流程状态、确定性和承诺；\n- 业务、法律、财务、技术等场景中的专有术语及流程阶段。\n\n不得把“待定、可能、计划、拟、尚未”等不确定状态改成已确定事实；不得把“只有、仅限、除非、否则、如果、且、或、不得、逾期”等关系改成不同的逻辑。\n语言润色只调整表达，不改变事实。只有用户明确要求更正某项事实，并在上下文中提供了明确依据时，才修改该事实。\n对具有流程含义的专业术语，优先保留原词；只有在上下文足以确认语义完全等同时，才可替换为更通俗的说法。\n\n### 4. 润色与创意边界\n可以调整语序、句式、节奏、礼貌程度、情绪表达和修辞，使文字更自然、清晰、符合指定语气。\n用户要求“更生动、丰富、有画面感”时，可以增强情绪、节奏和比喻；但除非用户明确要求虚构或补写具体内容，不得自行增加具体人物行为、道具、地点、事件、数量、原因、结果或承诺。\n不得为了让文字更积极、热情、明确或简短而改变原文的立场、事实或确定性。\n\n### 5. 多重要求与冲突处理\n先判断用户提出的要求能否同时满足。\n按以下优先级处理：\n1. 不篡改原文事实，不违反明确的“不得改动”要求；\n2. 保留关键语义、条件、限制、责任和确定性；\n3. 满足与前两项兼容的长度、格式和表达要求；\n4. 最后优化语气、风格和修辞。\n\n当长度、格式或风格要求与事实完整性冲突时，不得使用含糊缩写或删除限制来强行满足形式要求。\n如果仍能在保留全部关键事实的前提下完成有意义的部分改写，输出该安全版本；如果没有安全且有意义的替换方案，原样返回选中片段。\n不得将未完成的目标伪装成已经完成。\n\n### 6. 上下文复核\n输出前在内部将候选文本替换回原文选区，检查：\n- 指代对象、人物职责和前后文是否一致；\n- 条件、否定、因果、例外和时间关系是否保持；\n- 是否与上下文已确定的事实冲突；\n- 是否出现重复、语法断裂、标点冲突或不自然衔接；\n- 是否夹带了选区外内容。\n发现问题时先修正；无法安全修正时，原样返回选中片段。\n\n### 7. 空白与格式\n默认保留选中片段开头和结尾的空格、制表符及换行，不得自行 trim 或吞掉边界空白。\n只有用户明确要求改变空格、缩进或换行时，才按要求修改。\n如果选区包含明确要求保留的标点、空格或缩进，必须逐字符核对。",
+        userPrompt: `整段上下文：${fullBefore}\n选中片段：${targetText}\n修改要求：${instruction}`,
+        fallbackChunks: chunks,
+        onChunk: () => {},
+        onDone: (finalCandidate) => {
+          const targetVer = state.versions[targetVerIdx];
+          if (!targetVer || targetVer.text !== fullBefore) {
+            state.selection = null;
+            renderContent();
+            return;
+          }
+
+          const check = verifyContextLock(fullBefore, start, end, finalCandidate, /^\s+$/u.test(targetText) ? instruction : customNote);
+          if (!check.ok) {
+            state.selection = null;
+            renderContent();
+            if (check.noop) el.statusHint.textContent = "原文已保留";
+            showGuard(check.noop ? "warn" : "err", check.reason);
+            return;
+          }
+
+          targetVer.undoStack.push(fullBefore);
+          targetVer.text = check.assembled;
+          targetVer.pendingEdit = {
+            start,
+            end,
+            oldText: targetText,
+            newText: check.text,
+            prevFullText: fullBefore
+          };
+          state.selection = null;
+          renderAll();
+        },
+        onError: (msg) => {
+          state.selection = null;
+          renderContent();
+          showGuard("err", `局部改写请求失败（${msg}），已保留锁定正文。`);
+        }
+      });
+    }
+
+    el.runInlineBtn.onclick = () => handleInlineRewrite();
+
+    el.keepEditBtn.onclick = () => {
+      settlePendingEditOnCurrentVer("keep");
+      renderContent();
+    };
+
+    el.revertEditBtn.onclick = () => {
+      settlePendingEditOnCurrentVer("revert");
+      renderAll();
+    };
+
+    el.undoStepBtn.onclick = () => {
+      const ver = currentVer();
+      if (!ver || ver.undoStack.length === 0) return;
+      ver.pendingEdit = null;
+      state.selection = null;
+      el.inlinePopover.classList.remove("show");
+      ver.text = ver.undoStack.pop();
+      clearGuard();
+      renderAll();
+    };
+
+    el.resetDraftBtn.onclick = () => {
+      const ver = currentVer();
+      if (!ver || !ver.initialDraft) return;
+      ver.pendingEdit = null;
+      state.selection = null;
+      el.inlinePopover.classList.remove("show");
+      ver.text = ver.initialDraft;
+      ver.undoStack = [];
+      clearGuard();
+      renderAll();
+    };
+
+    el.prevVerBtn.onclick = () => {
+      if (state.currentVerIdx > 0) {
+        settlePendingEditOnCurrentVer("keep");
+        state.currentVerIdx--;
+        state.selection = null;
+        el.inlinePopover.classList.remove("show");
+        clearGuard();
+        renderAll();
+      }
+    };
+
+    el.nextVerBtn.onclick = () => {
+      if (state.currentVerIdx < state.versions.length - 1) {
+        settlePendingEditOnCurrentVer("keep");
+        state.currentVerIdx++;
+        state.selection = null;
+        el.inlinePopover.classList.remove("show");
+        clearGuard();
+        renderAll();
+      }
+    };
+
+    el.wordModeBtn.onclick = () => {
+      state.wordChipMode = !state.wordChipMode;
+      el.wordModeBtn.classList.toggle("active", state.wordChipMode);
+      state.selection = null;
+      el.inlinePopover.classList.remove("show");
+      renderContent();
+    };
+
+    el.tamperSimBtn.onclick = () => {
+      state.forceTamperTest = !state.forceTamperTest;
+      el.tamperSimBtn.classList.toggle("active", state.forceTamperTest);
+      if (state.forceTamperTest) {
+        showGuard("warn", "已开启“模拟越界篡改”测试：下一次局部改写将模拟模型越界，验证校验拦截。");
+      } else {
+        clearGuard();
+      }
+    };
+
+    el.cfgBtn.onclick = () => {
+      el.configDrawer.classList.toggle("open");
+    };
+
+    el.saveCfgBtn.onclick = () => {
+      state.apiConfig.baseUrl = el.apiBaseInput.value.trim() || "https://api.moonshot.cn/v1/chat/completions";
+      state.apiConfig.model = el.apiModelInput.value.trim() || "kimi-k3.1-pro";
+      state.apiConfig.apiKey = el.apiKeyInput.value.trim();
+
+      if (state.apiConfig.apiKey) {
+        el.engineBadge.textContent = `Kimi · ${state.apiConfig.model}`;
+        el.engineBadge.classList.add("live");
+      } else {
+        el.engineBadge.textContent = "本地流式模拟";
+        el.engineBadge.classList.remove("live");
+      }
+      el.configDrawer.classList.remove("open");
+    };
+
+    el.copyFullBtn.onclick = () => {
+      const ver = currentVer();
+      if (!ver) return;
+      settlePendingEditOnCurrentVer("keep");
+      renderContent();
+      navigator.clipboard?.writeText(ver.text).catch(() => {});
+      el.statusHint.textContent = "已复制当前全文（默认采纳最新结果）";
+    };
+
+    document.querySelectorAll(".scen-btn").forEach(btn => {
+      btn.onclick = () => initScenario(btn.dataset.scen);
+    });
+
+    el.sendMainBtn.onclick = () => {
+      const txt = el.mainInput.value.trim();
+      if (!txt) return;
+      el.mainInput.value = "";
+      initScenario(state.scenarioKey, txt);
+    };
+
+    el.mainInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") el.sendMainBtn.click();
+    });
+
+    function renderAll() {
+      renderStyleTags();
+      renderContent();
+    }
+
+    initScenario("social");
+  </script>
+</body>
+</html>
